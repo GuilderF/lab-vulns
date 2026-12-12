@@ -1,0 +1,19 @@
+[Unit]
+Description=VulnLab - painel de orquestração de agentes de IA
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=seu-usuario
+Group=seu-usuario
+WorkingDirectory=/lab/vulnlab
+EnvironmentFile=-/lab/vulnlab/.env
+ExecStart=/lab/vulnlab/.venv/bin/python /lab/vulnlab/app.py
+Restart=on-failure
+RestartSec=5
+# NoNewPrivileges fica false de proposito: o app precisa chamar
+# sudo -n /usr/local/sbin/vulnlab-run (unica entrada liberada no sudoers).
+
+[Install]
+WantedBy=multi-user.target

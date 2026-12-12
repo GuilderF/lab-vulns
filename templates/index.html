@@ -1,0 +1,1386 @@
+<!doctype html>
+<html lang="pt-BR" data-bs-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VulnLab · Painel do laboratório</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+  <style>
+    .lab-avatar circle { transform-origin: center; }
+    .pulse-ring { animation: pulse-ring 2.5s ease-in-out infinite; }
+    @keyframes pulse-ring {
+      0%,100% { r: 17; opacity: 1; }
+      50%      { r: 14; opacity: 0.3; }
+    }
+    #countdown { font-variant-numeric: tabular-nums; letter-spacing: .05em; }
+    #countdown.urgent { color: #dc3545 !important; animation: blink 1s step-end infinite; }
+    @keyframes blink { 50% { opacity: 0; } }
+    #copy-log { min-width: 76px; }
+  </style>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie.min.js"></script>
+  <style id="lottie-avatar-css">
+    #lottie-avatar { width: 100%; height: 180px; }
+    #avatar-card { position: relative; }
+    #avatar-status-row {
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      padding: 6px 0 2px;
+    }
+    #avatar-card .card-body { padding: .5rem .5rem 0; }
+    #avatar-card.av-idle    .card { box-shadow: none; }
+    #avatar-card.av-running .card { box-shadow: 0 0 18px 4px rgba(13,110,253,.4); }
+    #avatar-card.av-done    .card { box-shadow: 0 0 18px 4px rgba(25,135,84,.4); }
+    #avatar-card.av-error   .card { box-shadow: 0 0 18px 4px rgba(220,53,69,.4); }
+    #avatar-card .card { transition: box-shadow .5s; }
+  </style>
+<style id="ci-css">
+.ci-wrap{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 14px;margin:8px 0;background:rgba(0,255,65,.05);border:1px solid rgba(0,255,65,.2);border-radius:6px;font-family:monospace;font-size:13px;color:#00ff41}
+.ci-wrap label{opacity:.75;white-space:nowrap}
+.ci-wrap select{background:#050f05;color:#00ff41;border:1px solid rgba(0,255,65,.5);border-radius:4px;padding:3px 8px;font-family:monospace;font-size:13px;cursor:pointer;outline:none}
+.ci-wrap select:hover{border-color:#00ff41}
+.ci-status{font-size:11px;opacity:.6;min-width:120px}
+.ci-status.ok{color:#00ffaa;opacity:1}.ci-status.err{color:#ff4040;opacity:1}
+</style><style id="play-stop-css">
+#lab-play-btn, #lab-stop-btn {
+  display:inline-flex; align-items:center; gap:8px;
+  padding:8px 20px; font-size:14px; font-family:monospace; letter-spacing:1px;
+  border-radius:6px; cursor:pointer; border:2px solid; font-weight:bold;
+  transition:all .2s ease; user-select:none;
+}
+#lab-play-btn {
+  background:rgba(0,255,65,.1); border-color:#00ff41; color:#00ff41;
+}
+#lab-play-btn:hover { background:rgba(0,255,65,.22); }
+#lab-stop-btn {
+  background:rgba(255,80,80,.1); border-color:#ff5050; color:#ff5050;
+}
+#lab-stop-btn:hover { background:rgba(255,80,80,.22); border-color:#ff8080; }
+#lab-play-status { font-size:13px; color:#aaa; font-family:monospace; }
+</style>
+<style id="scope-selector-css">
+.scope-wrap {
+  display:flex; align-items:center; gap:10px;
+  padding:8px 14px; margin:8px 0;
+  background:rgba(0,180,255,.05); border:1px solid rgba(0,180,255,.25);
+  border-radius:6px; font-family:monospace; font-size:13px; color:#00b4ff;
+}
+.scope-wrap label { opacity:.75; white-space:nowrap; }
+.scope-wrap select {
+  background:#050f05; color:#00b4ff;
+  border:1px solid rgba(0,180,255,.5); border-radius:4px;
+  padding:3px 8px; font-family:monospace; font-size:13px;
+  cursor:pointer; outline:none; flex:1; max-width:280px;
+}
+.scope-wrap select:hover { border-color:#00b4ff; }
+.scope-new-btn {
+  display:inline-flex; align-items:center; gap:5px;
+  padding:3px 10px; font-size:12px; font-family:monospace;
+  background:rgba(0,180,255,.08); border:1px solid rgba(0,180,255,.4);
+  color:#00b4ff; border-radius:4px; cursor:pointer;
+  transition:all .2s ease;
+}
+.scope-new-btn:hover { background:rgba(0,180,255,.2); border-color:#00b4ff; }
+.scope-status { font-size:11px; opacity:.6; min-width:100px; }
+.scope-status.ok { color:#00ffaa; opacity:1; }
+.vl-egress-warning {
+  max-width: 1200px; margin: 0 auto 18px; padding: 10px 14px;
+  background: rgba(255,170,0,.10); border: 1px solid #ffaa00; border-radius: 6px;
+  color: #ffcc66; font-size: 13px;
+}
+.vl-egress-warning code { color:#fff; background:rgba(0,0,0,.35); padding:1px 6px; border-radius:3px; }
+.vl-egress-warning[hidden] { display:none; }
+/* modal */
+#scope-modal-overlay {
+  display:none; position:fixed; inset:0;
+  background:rgba(0,0,0,.7); z-index:9999;
+  align-items:center; justify-content:center;
+}
+#scope-modal-overlay.open { display:flex; }
+#scope-modal {
+  background:#0a1a0a; border:1px solid rgba(0,180,255,.5);
+  border-radius:8px; padding:24px; min-width:320px;
+  font-family:monospace; color:#00b4ff;
+}
+#scope-modal h3 { margin:0 0 16px; font-size:14px; letter-spacing:1px; }
+#scope-modal input, #scope-modal textarea {
+  width:100%; box-sizing:border-box; background:#050f05; color:#00ff41;
+  border:1px solid rgba(0,255,65,.4); border-radius:4px;
+  padding:6px 10px; font-family:monospace; font-size:13px; outline:none; margin-bottom:10px;
+}
+#scope-modal input:focus, #scope-modal textarea:focus { border-color:#00ff41; }
+#scope-modal .modal-btns { display:flex; gap:8px; justify-content:flex-end; margin-top:4px; }
+#scope-modal button {
+  padding:5px 14px; font-family:monospace; font-size:12px;
+  border-radius:4px; cursor:pointer; border:1px solid;
+}
+#scope-modal .btn-create {
+  background:rgba(0,255,65,.1); border-color:#00ff41; color:#00ff41;
+}
+#scope-modal .btn-cancel {
+  background:transparent; border-color:rgba(255,255,255,.2); color:rgba(255,255,255,.5);
+}
+</style>
+<style id="presets-css">
+/* ── PRESET SELECTOR ── */
+.preset-wrap {
+  display:flex; align-items:center; gap:10px; flex-wrap:wrap;
+  padding:9px 14px; margin:8px 0;
+  background:rgba(255,160,0,.05); border:1px solid rgba(255,160,0,.25);
+  border-radius:6px; font-family:monospace; font-size:13px; color:#ffa000;
+}
+.preset-wrap label { opacity:.75; white-space:nowrap; }
+.preset-wrap select {
+  background:#050f05; color:#ffa000;
+  border:1px solid rgba(255,160,0,.5); border-radius:4px;
+  padding:3px 8px; font-family:monospace; font-size:13px;
+  cursor:pointer; outline:none; flex:1; max-width:260px;
+}
+.preset-wrap select:hover { border-color:#ffa000; }
+.preset-btn {
+  display:inline-flex; align-items:center; gap:5px;
+  padding:4px 11px; font-size:12px; font-family:monospace;
+  border-radius:4px; cursor:pointer; transition:all .2s ease;
+  white-space:nowrap;
+}
+.preset-btn-apply {
+  background:rgba(255,160,0,.1); border:1px solid rgba(255,160,0,.5);
+  color:#ffa000;
+}
+.preset-btn-apply:hover  { background:rgba(255,160,0,.22); border-color:#ffa000; }
+.preset-btn-apply.ok     { color:#00ffaa; border-color:#00ffaa; background:rgba(0,255,170,.1); }
+.preset-btn-save {
+  background:rgba(0,255,65,.06); border:1px solid rgba(0,255,65,.35);
+  color:#00cc33;
+}
+.preset-btn-save:hover { background:rgba(0,255,65,.14); border-color:#00ff41; }
+.preset-status {
+  font-size:11px; min-width:110px; opacity:.7; transition:color .3s;
+}
+.preset-status.ok  { color:#00ffaa; opacity:1; }
+.preset-status.err { color:#ff5555; opacity:1; }
+/* preset detail badge */
+.preset-desc {
+  width:100%; font-size:11px; opacity:.5;
+  padding:2px 0 0 2px; letter-spacing:.3px;
+}
+/* modal */
+#preset-modal-overlay {
+  display:none; position:fixed; inset:0;
+  background:rgba(0,0,0,.75); z-index:9999;
+  align-items:center; justify-content:center;
+}
+#preset-modal-overlay.open { display:flex; }
+#preset-modal {
+  background:#0d1a0d; border:1px solid rgba(255,160,0,.5);
+  border-radius:8px; padding:24px; min-width:340px; max-width:480px;
+  font-family:monospace; color:#ffa000;
+}
+#preset-modal h3 { margin:0 0 14px; font-size:14px; letter-spacing:1px; }
+#preset-modal .slot-row {
+  display:flex; align-items:center; gap:8px; margin-bottom:8px;
+}
+#preset-modal .slot-label {
+  width:110px; font-size:11px; opacity:.7; text-align:right; flex-shrink:0;
+}
+#preset-modal .slot-row input {
+  flex:1; background:#050f05; color:#00ff41;
+  border:1px solid rgba(0,255,65,.35); border-radius:4px;
+  padding:4px 8px; font-family:monospace; font-size:12px; outline:none;
+}
+#preset-modal .slot-row input:focus { border-color:#00ff41; }
+#preset-modal .slot-row select {
+  width:110px; background:#050f05; color:#ffa000;
+  border:1px solid rgba(255,160,0,.4); border-radius:4px;
+  padding:4px 6px; font-family:monospace; font-size:12px; outline:none;
+}
+#preset-modal input[type=text] {
+  width:100%; box-sizing:border-box; background:#050f05; color:#ffa000;
+  border:1px solid rgba(255,160,0,.4); border-radius:4px;
+  padding:5px 10px; font-family:monospace; font-size:13px; outline:none;
+  margin-bottom:12px;
+}
+#preset-modal input[type=text]:focus { border-color:#ffa000; }
+#preset-modal .modal-btns {
+  display:flex; gap:8px; justify-content:flex-end; margin-top:14px;
+}
+#preset-modal button {
+  padding:5px 14px; font-family:monospace; font-size:12px;
+  border-radius:4px; cursor:pointer; border:1px solid;
+}
+#preset-modal .btn-save-ok {
+  background:rgba(255,160,0,.12); border-color:#ffa000; color:#ffa000;
+}
+#preset-modal .btn-cancel {
+  background:transparent; border-color:rgba(255,255,255,.2);
+  color:rgba(255,255,255,.45);
+}
+</style>
+<style id="preset-selector-css">
+/* ── PRESET SELECTOR ── */
+.preset-wrap {
+  display:flex; align-items:center; gap:10px;
+  padding:8px 14px; margin:4px 0;
+  background:rgba(255,160,0,.05); border:1px solid rgba(255,160,0,.25);
+  border-radius:6px; font-family:monospace; font-size:13px; color:#ffa000;
+}
+.preset-wrap label { opacity:.75; white-space:nowrap; font-size:12px; }
+.preset-wrap select {
+  background:#0a0a05; color:#ffa000;
+  border:1px solid rgba(255,160,0,.5); border-radius:4px;
+  padding:3px 8px; font-family:monospace; font-size:12px;
+  cursor:pointer; outline:none; flex:1; max-width:260px;
+}
+.preset-wrap select:hover { border-color:#ffa000; }
+.preset-wrap select:focus { border-color:#ffcc00; }
+.preset-info {
+  font-size:10px; opacity:.55; white-space:nowrap; overflow:hidden;
+  text-overflow:ellipsis; max-width:260px; letter-spacing:.3px;
+}
+.preset-status { font-size:10px; min-width:60px; }
+.preset-status.ok { color:#00ffaa; opacity:1; }
+.preset-status.err { color:#ff4444; opacity:1; }
+</style>
+  <link href="{{ url_for('static', filename='css/dashboard.css') }}" rel="stylesheet">
+<style id="layout-fix-css">
+/* Make right column flex-column so card h-100 works correctly */
+.row.g-4 > .col-12.col-lg-8 { display: flex; flex-direction: column; }
+/* Log card: grow to fill remaining column space instead of overflowing */
+.row.g-4 > .col-12.col-lg-8 > .card.h-100 { flex: 1 1 auto; min-height: 0; height: auto !important; }
+/* Card-body inside log card: also flex-grow */
+.row.g-4 > .col-12.col-lg-8 > .card.h-100 > .card-body.d-flex.flex-column { flex: 1 1 auto; min-height: 0; }
+/* Log terminal area */
+#log.log, .log { min-height: 420px; max-height: 65vh; overflow-y: auto; background: #060e06; font-family: 'Courier New', monospace; font-size: 12.5px; padding: 10px 12px; color: #00e836; border-radius: 4px; word-break: break-all; }
+/* CI wrap */
+.ci-wrap { flex-wrap: wrap !important; }
+.ci-status { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+</style>
+</head>
+<body>
+<nav class="navbar border-bottom bg-body sticky-top">
+  <div class="container-xl">
+    <span class="navbar-brand fw-semibold"><span class="vl-brand-mark">V</span>VulnLab</span>
+    <div class="d-flex align-items-center gap-3">
+      <a href="{{ url_for('reports_page') }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-file-earmark-text me-1"></i>Relatórios</a>
+      <span id="cmd-badge" class="badge rounded-pill text-bg-light border"></span>
+      <span id="conn" class="small text-secondary"><span class="dot dot-idle"></span> conectando…</span>
+      <div class="d-flex align-items-center gap-1 border rounded px-2 py-1 small" title="Temporizador de sessao (30 min)"><i class="bi bi-stopwatch text-secondary"></i><span id="countdown" class="text-secondary fw-semibold">30:00</span><button id="cd-reset" class="btn btn-sm p-0 lh-1 ms-1 text-secondary" title="Reiniciar"><i class="bi bi-arrow-clockwise" style="font-size:.7rem"></i></button></div>
+      <button id="theme" class="btn btn-sm btn-outline-secondary" title="Alternar tema"><i class="bi bi-moon"></i></button>
+    </div>
+  </div>
+</nav>
+
+<main class="container-xl py-4">
+  <section class="vl-hero" aria-labelledby="vl-title">
+    <div>
+      <p class="vl-eyebrow">LABORATÓRIO DE PESQUISA</p>
+      <h1 id="vl-title">Cada agente no seu papel.<br><em>Cada conclusão com evidência.</em></h1>
+      <p class="vl-hero-copy">Acompanhe a revisão documental e a arquitetura operacional em um só lugar.</p>
+    </div>
+    <div class="vl-engagement"><span>ENGAJAMENTO ATIVO</span><strong>{{ active_scope.name if active_scope else 'Nenhum' }}</strong><small>{{ active_scope.platform if active_scope and active_scope.platform else 'Programa não definido' }}</small><span id="vl-scope-meta">Verificando escopo oficial…</span></div>
+  </section>
+  <div id="vl-egress-warning" class="vl-egress-warning" role="alert" hidden></div>
+  <div id="vl-fallback-alert" class="vl-fallback-alert" role="alert" hidden></div>
+  <section class="vl-flow-map" aria-labelledby="vl-flow-title">
+    <div class="vl-section-head"><div><span>ARQUITETURA DO PROJETO</span><h2 id="vl-flow-title">Do escopo ao relatório</h2></div></div>
+    <div class="vl-flow-track">
+      <div class="vl-flow-step"><small>01 · FONTE</small><strong>Escopo oficial</strong><span>Snapshot do programa</span></div>
+      <div class="vl-flow-step"><small>02 · REGRA</small><strong>Validação objetiva</strong><span>Host explícito; validação por ação pendente</span></div>
+      <div class="vl-flow-step active"><small>03 · PROPOSTA</small><strong>Orquestrador</strong><span>Propõe revisão local</span></div>
+      <div class="vl-flow-step active"><small>04 · CONTROLE</small><strong>Confirmação humana</strong><span>Autoriza leitura local</span></div>
+      <div class="vl-flow-step"><small>05 · COLETA</small><strong>Executor externo</strong><span>Coleta passiva tipada · shell suspenso</span></div>
+      <div class="vl-flow-step active"><small>06 · LEITURA</small><strong>Revisor</strong><span>Sonnet 4.6 · arquivos salvos</span></div>
+      <div class="vl-flow-step active"><small>07 · CONTRAPROVA</small><strong>Auditor</strong><span>Minimax M3.1 Flash</span></div>
+      <div class="vl-flow-step active"><small>08 · SÍNTESE</small><strong>Consolidação</strong><span>Sonnet 4.6</span></div>
+      <div class="vl-flow-step"><small>09 · DECISÃO</small><strong>Pesquisador</strong><span>Relatório e decisão humana</span></div>
+    </div>
+    <p class="vl-flow-note">Fluxo guiado: proposta → confirmação → coleta passiva aprovada por ação ou leitura local → Revisor → Auditor → consolidação → decisão humana. Shell livre permanece suspenso.</p>
+  </section>
+  {% macro agent_card(a, group) %}
+  <div class="agent-slot {{ group }}">
+    <div class="card agent-card h-100" id="agent-{{ a.key }}">
+      <div class="card-body">
+        <div class="agent-topline"><span class="agent-avatar role-{{ a.key }}" aria-hidden="true"><span class="avatar-hair"></span><span class="avatar-face"></span><span class="avatar-shirt"></span><span class="avatar-detail"></span></span><span class="badge state state-idle">idle</span></div>
+        <div class="fw-semibold agent-name">{{ a.name }}</div>
+        <div class="small text-secondary text-truncate model" title="{{ a.provider }} · {{ a.model }}">{{ a.model }}</div>
+        <div class="small text-secondary provider">{{ a.provider }}</div>
+        <div class="small mt-1 model-result d-none" role="status"></div>
+        {% if a.key == 'orchestrator' %}<div class="agent-note">Proposta documental · sem comandos</div>{% elif a.key == 'reviewer' %}<div class="agent-note">Artefatos locais · sem fallback</div>{% elif a.key == 'auditor2_shadow' %}<div class="agent-note">Auditoria documental independente</div>{% elif a.key == 'consolidator' %}<div class="agent-note">Síntese final · somente leitura</div>{% endif %}
+        <div class="small text-secondary last-msg">Aguardando tarefas</div>
+      </div>
+      <div class="card-footer bg-transparent small text-secondary d-flex justify-content-between"><span><i class="bi bi-check2-circle"></i> <span class="done-count">0</span> respostas</span><span class="sim-flag {% if not a.simulated %}d-none{% endif %}" title="Sem API key: respostas simuladas"><i class="bi bi-plug"></i> simulação</span></div>
+    </div>
+  </div>
+  {% endmacro %}
+  <section class="mb-4">
+    <div class="vl-section-head"><div><span>01 / AGENTES</span><h2>Revisão documental</h2></div><p>Orquestrador → Revisor → auditor independente → consolidador</p></div>
+    <div class="row g-3" id="agents">
+      {% for a in agents %}{% if a.key in ['orchestrator', 'reviewer', 'auditor2_shadow', 'consolidator'] %}{{ agent_card(a, 'review-slot') }}{% endif %}{% endfor %}
+      <div class="col-12"><div class="vl-section-head vl-operational-head"><div><span>02 / ARQUITETURA</span><h2>Fluxo operacional externo</h2></div><p>Executor → três auditores <b>· execução suspensa</b></p></div></div>
+      {% for a in agents %}{% if a.key not in ['orchestrator', 'reviewer', 'auditor2_shadow', 'consolidator'] %}{{ agent_card(a, 'operational-slot') }}{% endif %}{% endfor %}
+    </div>
+  </section>
+
+  <div class="row g-4">
+    <!-- Nova tarefa + histórico -->
+    <div class="col-12 col-lg-4">
+      <div id="avatar-card" class="mb-4 av-idle">
+        <div class="card">
+          <div class="card-body">
+            <div id="lottie-avatar"></div>
+            <div id="avatar-status-row">
+              <span id="avatar-badge" class="badge text-bg-secondary">aguardando</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card mb-4">
+        <div class="card-body">
+          <h2 class="h6 mb-3"><i class="bi bi-send me-1"></i> Nova tarefa</h2>
+          <form id="task-form">
+            <label for="agent" class="form-label small text-secondary">Enviar para</label>
+            <select id="agent" class="form-select mb-3">
+              {% for a in agents %}{% if a.key == "reviewer" %}<option value="reviewer">{{ a.name }} · {{ a.model }}</option>{% endif %}{% endfor %}
+              <option value="guided_review" selected>Fluxo guiado local (Orquestrador → confirmação → Revisor → Auditor)</option>
+              <option value="review_pipeline">Revisão local direta (Revisor → Auditor → Consolidador)</option>
+              <option value="external_plan">Plano de coleta HTTP · aprovação por ação</option>
+              <option value="pipeline" disabled>Pipeline operacional · suspenso</option>
+              {% for a in agents %}{% if a.key == 'auditor2_shadow' %}<option value="{{ a.key }}">{{ a.name }} · {{ a.model }}</option>{% elif a.key not in ['reviewer', 'consolidator'] %}<option value="{{ a.key }}" disabled>{{ a.name }} · {{ a.model }} (suspenso)</option>{% endif %}{% endfor %}
+            </select>
+            <div class="small text-secondary mb-3">O fluxo guiado pede sua confirmação antes de ler os artefatos programa-autorizado já salvos. Não inicia coleta externa.</div>
+            <label for="text" class="form-label small text-secondary">Descrição</label>
+            <textarea id="text" class="form-control mb-3" rows="5" required
+              placeholder="Ex.: Revise os relatórios locais e cite as lacunas de evidência."></textarea>
+            <div class="d-grid">
+              <button class="btn btn-primary" type="submit"><i class="bi bi-play-fill"></i> Enviar tarefa</button>
+            </div>
+            <div id="form-msg" class="small mt-2"></div>
+          </form>
+        </div>
+      </div>
+
+      <div class="card mb-4">
+        <div class="card-body">
+          <h2 class="h6 mb-3"><i class="bi bi-terminal me-1"></i> Lane ativa</h2>
+          <label for="vl-active-profile" class="form-label small text-secondary">Perfil</label>
+          <select id="vl-active-profile" class="form-select form-select-sm mb-2">
+            <option value="curl_get">curl GET · web via proxy</option>
+            <option value="nuclei_web">nuclei · web via proxy</option>
+            <option value="nmap_tcp">nmap TCP · IP dedicado</option>
+          </select>
+          <label for="vl-active-target" class="form-label small text-secondary">Alvo (URL ou IP)</label>
+          <input id="vl-active-target" class="form-control form-control-sm mb-2"
+                 placeholder="https://exemplo.com/ ou <ip-do-alvo-autorizado>" autocomplete="off">
+          <div id="vl-active-nmap-opts" class="row g-2 d-none">
+            <div class="col-4">
+              <label for="vl-active-ports" class="form-label small text-secondary">Portas</label>
+              <input id="vl-active-ports" class="form-control form-control-sm" value="1-1000">
+            </div>
+            <div class="col-4">
+              <label for="vl-active-rate" class="form-label small text-secondary">Rate</label>
+              <input id="vl-active-rate" class="form-control form-control-sm" type="number" value="300" min="1" max="5000">
+            </div>
+            <div class="col-4">
+              <label for="vl-active-host-timeout" class="form-label small text-secondary">Host timeout</label>
+              <input id="vl-active-host-timeout" class="form-control form-control-sm" type="number" value="300" min="10" max="1800">
+            </div>
+          </div>
+          <div class="d-flex gap-2 mt-3">
+            <button id="vl-active-validate" class="btn btn-outline-secondary btn-sm" type="button">Validar</button>
+            <button id="vl-active-run" class="btn btn-primary btn-sm" type="button">Executar</button>
+          </div>
+          <pre id="vl-active-preview" class="small mt-3 mb-0" style="white-space:pre-wrap"></pre>
+          <div id="vl-active-msg" class="small mt-2" role="status"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-body">
+          <h2 class="h6 mb-3"><i class="bi bi-list-task me-1"></i> Tarefas</h2>
+          <ul class="list-group list-group-flush" id="tasks">
+            <li class="list-group-item text-secondary small px-0 empty">Nenhuma tarefa ainda.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- Log -->
+    <div class="col-12 col-lg-8">
+      <div class="card mb-4 vl-result-card">
+        <div class="card-body">
+          <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-3"><div><span class="vl-result-kicker">03 / RESULTADO</span><h2 class="h6 m-0">Parecer da tarefa</h2><p id="vl-result-meta" class="vl-result-meta">Selecione uma tarefa para ler o parecer.</p></div><button id="vl-copy-result" class="btn btn-sm btn-outline-secondary" type="button" disabled>Copiar parecer</button></div>
+          <div id="vl-review-stages" class="vl-review-stages" aria-label="Etapas da revisão documental"></div>
+          <pre id="vl-result" class="vl-result-content">A conclusão da revisão aparecerá aqui.</pre>
+          <div id="vl-guided-actions" class="vl-guided-actions mt-3" hidden>
+            <div id="vl-approval-action" hidden><p class="small text-secondary mb-2">Confirme somente a revisão dos arquivos locais listados na proposta. Esta ação não autoriza testes externos.</p><button id="vl-approve-local" class="btn btn-primary btn-sm" type="button">Confirmar revisão local</button></div>
+            <div id="vl-decision-action" hidden><label for="vl-decision" class="form-label small">Decisão do pesquisador</label><select id="vl-decision" class="form-select form-select-sm mb-2"><option value="evidencia_insuficiente">Evidência insuficiente</option><option value="arquivar">Arquivar</option><option value="reportar">Preparar relatório manual</option></select><textarea id="vl-decision-note" class="form-control form-control-sm mb-2" rows="2" maxlength="2000" placeholder="Nota opcional sobre a decisão"></textarea><button id="vl-save-decision" class="btn btn-primary btn-sm" type="button">Registrar decisão</button><p class="small text-secondary mt-2 mb-0">Registrar a decisão não envia relatório ao Bugcrowd.</p></div>
+            <div id="vl-action-message" class="small mt-2" role="status"></div>
+          </div>
+          <div id="vl-external-actions" class="vl-guided-actions mt-3" hidden>
+            <p class="small text-secondary mb-2">Cada ação é um request declarativo (método, URL, headers e corpo opcional) validado contra o snapshot oficial. Você aprova ação por ação; só depois a coleta roda.</p>
+            <div id="vl-external-action-list" class="small mb-2"></div>
+            <textarea id="vl-external-note" class="form-control form-control-sm mb-2" rows="2" maxlength="500" placeholder="Nota da aprovação (opcional)"></textarea>
+            <button id="vl-approve-actions" class="btn btn-outline-primary btn-sm" type="button">Aprovar ações selecionadas</button>
+            <button id="vl-execute-actions" class="btn btn-primary btn-sm" type="button">Executar coleta aprovada</button>
+            <div id="vl-external-message" class="small mt-2" role="status"></div>
+          </div>
+        </div>
+      </div>
+      <div class="card h-100">
+        <div class="card-body d-flex flex-column">
+          <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-3">
+            <h2 class="h6 m-0"><i class="bi bi-terminal me-1"></i> Log em tempo real</h2>
+            <div class="d-flex gap-2">
+              <select id="log-filter" class="form-select form-select-sm w-auto">
+                <option value="">Todas as tarefas</option>
+              </select>
+              <div class="form-check form-switch small m-0 align-self-center">
+                <input class="form-check-input" type="checkbox" id="autoscroll" checked>
+                <label class="form-check-label" for="autoscroll">Rolar</label>
+              </div>
+              <button id="copy-log" class="btn btn-sm btn-outline-secondary" id="copy-log" title="Copiar todo o log"><i class="bi bi-clipboard me-1"></i>Copiar</button>
+              <button id="clear" class="btn btn-sm btn-outline-secondary">Limpar</button>
+            </div>
+          </div>
+          <div id="log" class="log flex-grow-1"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/socket.io-client@4.8.1/dist/socket.io.min.js"></script>
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+<script>
+// Countdown 30 min
+(function(){
+  /* Timer only runs during the 30-min idle interval between cycles.
+     startCooldown() is called by the avatar state machine when the lab
+     transitions from active -> idle.  stopCooldown() is called on any
+     new active state. */
+  var SEC = 30 * 60;
+  var el  = document.getElementById('countdown');
+  var rst = document.getElementById('cd-reset');
+  if (!el) return;
+  var rem = SEC, t = null;
+  function fmt(s){ var m=Math.floor(s/60),sc=s%60; return String(m).padStart(2,'0')+':'+String(sc).padStart(2,'0'); }
+  function tick(){ rem=Math.max(0,rem-1); el.textContent=fmt(rem); el.className=rem<=60?'text-danger fw-semibold urgent':'text-secondary fw-semibold'; }
+  window.startCooldown = function(){
+    if (t) return;                // already running
+    rem = SEC;
+    el.textContent = fmt(rem);
+    el.className = 'text-secondary fw-semibold';
+    t = setInterval(tick, 1000);
+  };
+  window.stopCooldown = function(){
+    if (t){ clearInterval(t); t=null; }
+    rem = SEC;
+    el.textContent = '--:--';
+    el.className = 'text-secondary fw-semibold';
+  };
+  if (rst) rst.addEventListener('click', function(){
+    if (!t) return;               // only reset while running
+    rem = SEC; el.textContent = fmt(rem); el.className='text-secondary fw-semibold';
+  });
+  // Start in stopped state
+  window.stopCooldown();
+})();
+// Copy log
+(function(){
+  var btn = document.getElementById('copy-log');
+  if (!btn) return;
+  btn.addEventListener('click', function(){
+    var log = document.getElementById('log');
+    var txt = log ? (log.innerText || log.textContent) : '';
+    (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(function(){
+      btn.innerHTML = '<i class="bi bi-check me-1"></i>Copiado'; setTimeout(function(){ btn.innerHTML = '<i class="bi bi-clipboard me-1"></i>Copiar'; }, 1800);
+    }).catch(function(){
+      try { var ta = document.createElement('textarea'); ta.value = txt; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta); btn.innerHTML = '<i class="bi bi-check me-1"></i>Copiado'; setTimeout(function(){ btn.innerHTML = '<i class="bi bi-clipboard me-1"></i>Copiar'; }, 1800); } catch(e) {}
+    });
+  });
+})();
+</script>
+
+<script>
+(function(){
+  var PATHS = {
+    idle: '/static/anim_idle.json',
+    thinking: '/static/anim_thinking.json',
+    running: '/static/hacker_avatar.json',
+    auditing: '/static/anim_auditing.json',
+    done: '/static/anim_done.json',
+    error: '/static/anim_error.json',
+    complete: '/static/anim_complete.json',
+  };
+
+  var container = document.getElementById('lottie-avatar');
+  var card  = document.getElementById('avatar-card');
+  var badge = document.getElementById('avatar-badge');
+  var currentState = null;
+  var anim = null;
+
+  var CFG = {
+    idle:     { label: 'aguardando',  cls: 'text-bg-secondary', av: 'av-idle',    speed: 0.7 },
+    thinking: { label: 'planejando',  cls: 'text-bg-info',      av: 'av-running', speed: 1.0 },
+    running:  { label: 'executando',  cls: 'text-bg-primary',   av: 'av-running', speed: 1.4 },
+    auditing: { label: 'auditando',   cls: 'text-bg-warning',   av: 'av-running', speed: 1.0 },
+    done:     { label: 'concluido',   cls: 'text-bg-success',   av: 'av-done',    speed: 0.8 },
+    error:    { label: 'erro',        cls: 'text-bg-danger',    av: 'av-error',   speed: 1.0 },
+    complete: { label: 'missao ok',   cls: 'text-bg-success',   av: 'av-done',    speed: 0.9 },
+  };
+
+  function loadAnim(path, speed) {
+    if (anim) { try { anim.destroy(); } catch(e) {} anim = null; }
+    container.innerHTML = '';
+    anim = lottie.loadAnimation({
+      container: container, renderer: 'svg', loop: true, autoplay: true, path: path
+    });
+    anim.setSpeed(speed || 1.0);
+  }
+
+  var doneTimer = null;
+
+  function setState(state) {
+    var prev = currentState;
+    if (prev === state) return;
+    currentState = state;
+    var cfg = CFG[state] || CFG.idle;
+    var path = PATHS[state] || PATHS.idle;
+    loadAnim(path, cfg.speed);
+    badge.className = 'badge ' + cfg.cls;
+    badge.textContent = cfg.label;
+    card.className = card.className.replace(/av-\w+/g, '').trim() + ' ' + cfg.av;
+    // Cooldown timer: start only when transitioning from active -> idle
+    if (state === 'idle' && prev && prev !== 'idle') {
+      if (window.startCooldown) window.startCooldown();
+    } else if (state !== 'idle') {
+      if (window.stopCooldown) window.stopCooldown();
+    }
+  }
+
+  // Detect which agent is active from their card CSS classes
+  function detectState() {
+    var agents = document.querySelectorAll('.agent-card');
+    var orchestRunning = false, execRunning = false, auditRunning = false, anyError = false;
+    agents.forEach(function(c) {
+      var id = c.id || '';
+      if (c.classList.contains('is-error'))   anyError       = true;
+      if (c.classList.contains('is-running')) {
+        if (id.includes('orchestrator') || id.includes('orquestrador')) orchestRunning = true;
+        else if (id.includes('executor'))  execRunning   = true;
+        else if (id.includes('auditor') || id.includes('auditora'))    auditRunning   = true;
+        else                               execRunning   = true;
+      }
+    });
+    if (anyError)        return 'error';
+    if (execRunning)     return 'running';
+    if (auditRunning)    return 'auditing';
+    if (orchestRunning)  return 'thinking';
+    return null;
+  }
+
+  function checkDOM() {
+    var fromAgents = detectState();
+    if (fromAgents) {
+      if (doneTimer) { clearTimeout(doneTimer); doneTimer = null; }
+      setState(fromAgents);
+      return;
+    }
+    // Check task badges
+    var anyRunning = !!document.querySelector('#tasks .text-bg-primary');
+    var anyError   = !!document.querySelector('#tasks .text-bg-danger');
+    var anyDone    = !!document.querySelector('#tasks .text-bg-success');
+    if (anyRunning && anyError)                setState('error');
+    else if (anyRunning)                       setState('running');
+    else if (anyDone && currentState !== 'idle' && currentState !== 'complete') {
+      setState('complete');
+      if (doneTimer) clearTimeout(doneTimer);
+      doneTimer = setTimeout(function() { setState('idle'); }, 5000);
+    } else if (!anyRunning) {
+      setState('idle');
+    }
+  }
+
+  // Start with idle
+  setState('idle');
+
+  // Observe agent cards and task list
+  var observer = new MutationObserver(checkDOM);
+  var agentsEl = document.getElementById('agents');
+  var taskList = document.getElementById('tasks');
+  if (agentsEl) observer.observe(agentsEl, { attributes: true, subtree: true, attributeFilter: ['class'] });
+  if (taskList) observer.observe(taskList, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
+})();
+</script>
+
+<!-- PLAY / STOP -->
+<div style="display:flex;align-items:center;gap:12px;margin:10px 0;flex-wrap:wrap;">
+  <button id="lab-play-btn" onclick="labPlay()" disabled title="Execução operacional suspensa até existir validação de escopo e aprovação por tarefa">&#9654; Iniciar ciclo operacional</button>
+  <button id="lab-stop-btn" onclick="labStop()" style="display:none">&#9646;&#9646; Parar</button>
+  <span id="lab-play-status">Execução operacional suspensa · os agentes permanecem configurados.</span>
+</div>
+<!-- Modal selecao de engajamento -->
+<div id="play-modal-overlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:1050;align-items:center;justify-content:center;">
+  <div style="background:#1a1a1a;border:1px solid #333;border-radius:8px;padding:24px;min-width:340px;max-width:480px;">
+    <h3 style="margin:0 0 16px;color:#00ff41;">&#9654; Iniciar ciclo</h3>
+    <label style="display:block;margin-bottom:6px;font-size:13px;color:#ccc;">Engajamento</label>
+    <select id="play-scope-select" style="width:100%;padding:6px 8px;border-radius:4px;background:#111;color:#eee;border:1px solid #444;margin-bottom:14px;"></select>
+    <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;margin-bottom:18px;color:#ccc;">
+      <input type="checkbox" id="play-no-ask" style="width:16px;height:16px;cursor:pointer;">
+      Não perguntar de novo (repetir sem modal)
+    </label>
+    <div style="display:flex;gap:8px;justify-content:flex-end;">
+      <button onclick="closePlayModal()" style="padding:6px 14px;background:#333;border:none;border-radius:4px;color:#eee;cursor:pointer;">Cancelar</button>
+      <button onclick="confirmPlay()" style="padding:6px 14px;background:#00ff41;border:none;border-radius:4px;color:#111;font-weight:600;cursor:pointer;">&#9654; Iniciar</button>
+    </div>
+  </div>
+</div>
+<!-- Modal continuar? -->
+<div id="continue-modal-overlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:1050;align-items:center;justify-content:center;">
+  <div style="background:#1a1a1a;border:1px solid #333;border-radius:8px;padding:28px;min-width:320px;text-align:center;">
+    <p style="font-size:16px;margin:0 0 16px;color:#eee;">&#10003; Ciclo concluído. Continuar?</p>
+    <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;margin-bottom:20px;color:#ccc;justify-content:center;">
+      <input type="checkbox" id="continue-auto-finding" style="width:16px;height:16px;cursor:pointer;">
+      Continuar automaticamente até encontrar algo
+    </label>
+    <div style="display:flex;gap:8px;justify-content:center;">
+      <button onclick="continueLab(false)" style="padding:8px 20px;background:#333;border:none;border-radius:4px;color:#eee;cursor:pointer;">Parar</button>
+      <button onclick="continueLab(true)" style="padding:8px 20px;background:#00ff41;border:none;border-radius:4px;color:#111;font-weight:600;cursor:pointer;">&#9654; Continuar</button>
+    </div>
+  </div>
+</div>
+<!-- ── SCOPE SELECTOR ── -->
+<div class="scope-wrap" id="scope-wrap">
+  <label>&#127919; Engajamento:</label>
+  <select id="scope-select" onchange="setActiveScope(this.value)">
+    <option value="default">Geral</option>
+  </select>
+  <button class="scope-new-btn" onclick="openScopeModal()">+ Novo</button>
+  <button class="scope-new-btn" onclick="syncActiveScope()" style="border-color:#38bdf8;color:#7dd3fc;">↻ Atualizar escopo</button>
+  <button class="scope-new-btn" onclick="openScopeManage()" style="border-color:#888;color:#aaa;">&#9776; Gerenciar</button>
+  <button class="scope-new-btn" onclick="openDiscovery()" style="border-color:#38bdf8;color:#7dd3fc;">&#128269; Descobrir</button>
+  <span class="scope-status" id="scope-status"></span>
+</div>
+<!-- ── PRESET SELECTOR ── -->
+<div class="preset-wrap" id="preset-wrap">
+  <label>&#9881; Preset:</label>
+  <select id="preset-select" onchange="onPresetSelectChange()">
+    <option value="">Carregando...</option>
+  </select>
+  <button class="preset-btn preset-btn-apply" id="preset-apply-btn"
+          onclick="applyPreset()">&#9654; Aplicar</button>
+  <button class="preset-btn preset-btn-save"
+          onclick="openSavePresetModal()">&#43; Salvar atual</button>
+  <span   class="preset-status" id="preset-status"></span>
+  <div    class="preset-desc"   id="preset-desc"></div>
+</div>
+
+<!-- ── SAVE PRESET MODAL ── -->
+<div id="preset-modal-overlay">
+  <div id="preset-modal">
+    <h3>&#9881; Salvar preset de modelos</h3>
+    <input type="text" id="preset-name-input" placeholder="Nome do preset (ex: Recon Furtivo)">
+    <div class="slot-row">
+      <span class="slot-label">Orquestrador</span>
+      <input id="pm-orch-model"  placeholder="claude-sonnet-4-6">
+      <select id="pm-orch-api"><option value="refuseless">refuseless</option><option value="anthropic">anthropic</option></select>
+    </div>
+    <div class="slot-row">
+      <span class="slot-label">Executor</span>
+      <input id="pm-exec-model"  placeholder="glm-5.3-abliterated">
+      <select id="pm-exec-api"><option value="refuseless">refuseless</option><option value="anthropic">anthropic</option></select>
+    </div>
+    <div class="slot-row">
+      <span class="slot-label">Auditor 1</span>
+      <input id="pm-aud1-model"  placeholder="deepseek-v4-pro">
+      <select id="pm-aud1-api"><option value="refuseless">refuseless</option><option value="anthropic">anthropic</option></select>
+    </div>
+    <div class="slot-row">
+      <span class="slot-label">Auditor 2</span>
+      <input id="pm-aud2-model"  placeholder="kimi-k3.1-pro">
+      <select id="pm-aud2-api"><option value="refuseless">refuseless</option><option value="anthropic">anthropic</option></select>
+    </div>
+    <div class="slot-row">
+      <span class="slot-label">Auditor 3</span>
+      <input id="pm-aud3-model"  placeholder="qwen4-35b-abliterated">
+      <select id="pm-aud3-api"><option value="refuseless">refuseless</option><option value="anthropic">anthropic</option></select>
+    </div>
+    <div class="modal-btns">
+      <button class="btn-cancel"  onclick="closePresetModal()">Cancelar</button>
+      <button class="btn-save-ok" onclick="savePreset()">&#10003; Salvar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal novo engajamento -->
+<div id="scope-modal-overlay">
+  <div id="scope-modal">
+    <h3>&#9655; NOVO ENGAJAMENTO</h3>
+    <input id="scope-name-input" type="text" placeholder="Nome (ex: programa autorizado, programa CVE-2026-XXXX)" maxlength="80"/>
+    <input id="scope-platform-input" type="text" placeholder="Plataforma (ex: HackerOne, Bugcrowd, Invu00e9s)" maxlength="80" style="margin-top:8px;"/>
+    <input id="scope-target-input" type="text" placeholder="Alvo principal (ex: *.programa-autorizado.com)" maxlength="120" style="margin-top:8px;"/>
+    <input id="scope-source-code-input" type="text" placeholder="Código da API (Bugcrowd: programa-autorizado)" maxlength="80" style="margin-top:8px;"/>
+    <textarea id="scope-desc-input" rows="2" placeholder="Descrição / objetivo (opcional)" style="margin-top:8px;"></textarea>
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="closeScopeModal()">Cancelar</button>
+      <button class="btn-create" onclick="createScope()">Criar</button>
+    </div>
+  </div>
+</div>
+<!-- Modal gerenciamento de engajamentos -->
+<div id="scope-manage-overlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:1050;align-items:flex-start;justify-content:center;overflow-y:auto;padding:40px 16px 60px;">
+  <div style="background:#111;border:1px solid #333;border-radius:8px;padding:24px;width:100%;max-width:680px;">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;">
+      <h3 style="margin:0;color:#00ff41;font-size:15px;letter-spacing:1px;">&#9776; ENGAJAMENTOS</h3>
+      <div style="display:flex;gap:8px;">
+        <button onclick="openScopeModal()" style="padding:5px 14px;background:rgba(0,255,65,.1);border:1px solid #00ff41;border-radius:4px;color:#00ff41;cursor:pointer;font-size:13px;">+ Novo</button>
+        <button onclick="closeScopeManage()" style="padding:5px 12px;background:#333;border:none;border-radius:4px;color:#aaa;cursor:pointer;font-size:13px;">&#10005; Fechar</button>
+      </div>
+    </div>
+    <div id="scope-remote-panel" style="display:none;margin-bottom:16px;border:1px solid #38bdf8;border-radius:6px;padding:12px;background:#0d0d0d;">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+        <span style="color:#7dd3fc;font-size:13px;letter-spacing:.5px;">PROGRAMAS NA CONTA BUGCROWD</span>
+        <span id="scope-remote-status" style="color:#888;font-size:12px;"></span>
+      </div>
+      <input id="scope-remote-filter" type="text" placeholder="Filtrar por código ou nome..." oninput="renderRemoteList()" style="width:100%;padding:6px 8px;border-radius:4px;background:#111;color:#eee;border:1px solid #333;margin-bottom:8px;"/>
+      <div id="scope-remote-list" style="max-height:280px;overflow:auto;display:flex;flex-direction:column;gap:6px;"></div>
+    </div>
+    <div id="scope-manage-list" style="display:flex;flex-direction:column;gap:8px;"></div>
+  </div>
+</div>
+<script id="play-stop-js">
+var _playLoopActive          = false;
+var _playNoAsk               = false;
+var _playScopeId             = null;
+var _cycleStartTime          = 0;
+var _autoCycleUntilFinding   = false;
+var _autoCycleReportCount    = -1;
+
+function labPlay() {
+  if (_playNoAsk && _playScopeId) { _startCycle(_playScopeId); return; }
+  _loadPlayScopes();
+  document.getElementById('play-modal-overlay').style.display = 'flex';
+}
+
+function closePlayModal() {
+  document.getElementById('play-modal-overlay').style.display = 'none';
+}
+
+function _loadPlayScopes() {
+  fetch('/api/scopes').then(function(r){return r.json();})
+  .then(function(d){
+    var sel = document.getElementById('play-scope-select');
+    if (!sel) return;
+    sel.innerHTML = '';
+    (d.scopes||[]).forEach(function(s){
+      var o = document.createElement('option');
+      o.value = s.id;
+      o.textContent = s.name + (s.created ? ' (' + s.created.substring(0,10) + ')' : '');
+      if (s.id === d.active) o.selected = true;
+      sel.appendChild(o);
+    });
+  }).catch(function(){});
+}
+
+function confirmPlay() {
+  var sel   = document.getElementById('play-scope-select');
+  var noAsk = document.getElementById('play-no-ask');
+  _playNoAsk = noAsk ? noAsk.checked : false;
+  var sid   = sel ? sel.value : '';
+  closePlayModal();
+  _startCycle(sid);
+}
+
+function _startCycle(scopeId) {
+  _playLoopActive = true;
+  _playScopeId    = scopeId;
+  _cycleStartTime = Date.now();
+  _updatePlayUI(true);
+  if (_autoCycleUntilFinding && _autoCycleReportCount < 0) {
+    fetch('/api/reports').then(function(r){return r.json();})
+    .then(function(d){ _autoCycleReportCount = (d||[]).length; }).catch(function(){ _autoCycleReportCount = 0; });
+  }
+  fetch('/api/play', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({scope_id: scopeId})
+  }).then(function(r){return r.json();})
+  .then(function(d){
+    if (!d.ok) {
+      _playLoopActive = false;
+      _updatePlayUI(false);
+      var st = document.getElementById('lab-play-status');
+      if (st) st.textContent = d.error || 'Erro ao iniciar';
+    }
+  }).catch(function(){
+    _playLoopActive = false; _updatePlayUI(false);
+    alert('Erro ao conectar com o servidor');
+  });
+}
+
+function labStop() {
+  _playLoopActive = false; _playNoAsk = false; _playScopeId = null;
+  _autoCycleUntilFinding = false; _autoCycleReportCount = -1;
+  document.getElementById('continue-modal-overlay').style.display = 'none';
+  _updatePlayUI(false);
+}
+
+function continueLab(yes) {
+  var chk = document.getElementById('continue-auto-finding');
+  _autoCycleUntilFinding = chk ? chk.checked : false;
+  if (_autoCycleUntilFinding) _autoCycleReportCount = -1;
+  document.getElementById('continue-modal-overlay').style.display = 'none';
+  if (yes) { _startCycle(_playScopeId); } else { labStop(); }
+}
+
+function _updatePlayUI(running) {
+  var pb = document.getElementById('lab-play-btn');
+  var sb = document.getElementById('lab-stop-btn');
+  var st = document.getElementById('lab-play-status');
+  if (pb) pb.style.display = running ? 'none' : '';
+  if (sb) sb.style.display = running ? ''     : 'none';
+  if (st) st.textContent   = running ? 'Ciclo em andamento...' : '';
+}
+
+// Polling a cada 3s para detectar fim de ciclo
+setInterval(function(){
+  if (!_playLoopActive) return;
+  if (Date.now() - _cycleStartTime < 6000) return;
+  fetch('/api/lab_status')
+    .then(function(r){return r.json();})
+    .then(function(d){
+      if (!d.running && _playLoopActive) {
+        _playLoopActive = false;
+        _updatePlayUI(false);
+        if (_playNoAsk && _playScopeId) {
+          setTimeout(function(){ _startCycle(_playScopeId); }, 1500);
+        } else if (_autoCycleUntilFinding && _playScopeId) {
+          // Verifica se novos relatórios surgiram neste ciclo
+          fetch('/api/reports').then(function(r){return r.json();})
+          .then(function(rep){
+            var newCount = (rep||[]).length;
+            if (newCount > _autoCycleReportCount && _autoCycleReportCount >= 0) {
+              // Achou algo — para e mostra modal normalmente
+              _autoCycleUntilFinding = false; _autoCycleReportCount = -1;
+              setTimeout(function(){
+                var chk = document.getElementById('continue-auto-finding');
+                if (chk) chk.checked = false;
+                document.getElementById('continue-modal-overlay').style.display='flex';
+              }, 800);
+            } else {
+              // Nada encontrado — continua automaticamente
+              _autoCycleReportCount = newCount;
+              setTimeout(function(){ _startCycle(_playScopeId); }, 1500);
+            }
+          }).catch(function(){
+            setTimeout(function(){ _startCycle(_playScopeId); }, 1500);
+          });
+        } else {
+          setTimeout(function(){
+            document.getElementById('continue-modal-overlay').style.display='flex';
+          }, 800);
+        }
+      }
+    }).catch(function(){});
+}, 3000);
+
+// Estado inicial
+fetch('/api/lab_status')
+  .then(function(r){return r.json();})
+  .then(function(d){ if(d.running){ _playLoopActive=true; _updatePlayUI(true); } })
+  .catch(function(){});
+</script>
+<script id="scope-selector-js">
+function refreshEngagementHeader() {
+  Promise.all([
+    fetch('/api/scopes/active').then(function(r){return r.json();}),
+    fetch('/api/scope_status').then(function(r){return r.json();}),
+    fetch('/api/engagements').then(function(r){return r.json();})
+  ]).then(function(values){
+    var current = values[0].scope || {};
+    var official = values[1];
+    var eng = values[2] || {};
+    var box = document.querySelector('.vl-engagement');
+    if (!box) return;
+    box.querySelector('strong').textContent = current.name || 'Nenhum';
+    box.querySelector('small').textContent = current.platform || 'Programa não definido';
+    document.getElementById('vl-scope-meta').textContent = official.available
+      ? official.in_scope_count + ' alvos listados · snapshot oficial'
+      : 'Snapshot oficial não disponível para este engajamento';
+    var submit = document.querySelector('#task-form button[type=submit]');
+    if (submit) {
+      submit.disabled = false;
+      submit.title = '';
+    }
+    var warn = document.getElementById('vl-egress-warning');
+    if (warn) {
+      var egress = eng.egress || {};
+      if (egress.in_sync === false) {
+        warn.hidden = false;
+        warn.innerHTML = '&#9888; Allowlist do egress: <strong>' + _esc(egress.code || 'não instalada') +
+          '</strong> — engajamento ativo: <strong>' + _esc(egress.active_code || '?') +
+          '</strong>. Rode <code>' + _esc(egress.command || 'sudo bash scripts/egress_setup.sh') +
+          '</code> antes de executar tráfego.';
+      } else {
+        warn.hidden = true;
+      }
+    }
+  }).catch(function(){
+    var el = document.getElementById('vl-scope-meta');
+    if (el) el.textContent = 'Não foi possível verificar o escopo';
+  });
+}
+function _esc(value) {
+  return String(value == null ? '' : value).replace(/[&<>"']/g, function(c) {
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+  });
+}
+function loadScopes() {
+  fetch("/api/scopes").then(function(r){return r.json();})
+  .then(function(d){
+    window._localScopes = d.scopes || [];
+    var sel = document.getElementById("scope-select");
+    if (!sel) return;
+    sel.innerHTML = "";
+    (d.scopes || []).forEach(function(s) {
+      var opt = document.createElement("option");
+      opt.value = s.id;
+      opt.textContent = s.name + (s.created ? "  (" + s.created.substring(0,10) + ")" : "");
+      if (s.id === d.active) opt.selected = true;
+      sel.appendChild(opt);
+    });
+  }).catch(function(){});
+}
+
+function _activateEngagement(id, onDone) {
+  var st = document.getElementById("scope-status");
+  if (!id) return;
+  if (!confirm("Ativar este engajamento?\n\nA allowlist do egress é reconstruída no próximo 'sudo bash scripts/egress_setup.sh'. Sem isso, o tráfego continua preso ao programa anterior.")) {
+    loadScopes();
+    return;
+  }
+  if (st) { st.textContent = "Ativando…"; st.className = "scope-status"; }
+  fetch("/api/engagements/" + encodeURIComponent(id) + "/activate", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({confirm: true})
+  }).then(function(r){ return r.json().then(function(d){ return {ok: r.ok, data: d}; }); })
+  .then(function(res){
+    if (!res.ok) throw new Error(res.data.error || "Falha ao ativar");
+    if (st) { st.textContent = res.data.warning ? "Ativo · egress pendente" : "Ativo"; st.className = "scope-status " + (res.data.warning ? "" : "ok"); }
+    refreshEngagementHeader();
+    loadScopes();
+    if (onDone) onDone();
+    if (res.data.warning) alert(res.data.warning);
+  }).catch(function(err){
+    if (st) { st.textContent = err.message; st.className = "scope-status"; }
+    loadScopes();
+    alert(err.message);
+  });
+}
+
+function setActiveScope(id) { _activateEngagement(id); }
+
+function openScopeModal() {
+  document.getElementById("scope-modal-overlay").classList.add("open");
+  var inp = document.getElementById("scope-name-input");
+  if (inp) { inp.value=""; inp.focus(); }
+  ["scope-desc-input","scope-platform-input","scope-target-input","scope-source-code-input"].forEach(function(id){
+    var el = document.getElementById(id); if (el) el.value="";
+  });
+}
+
+function closeScopeModal() {
+  document.getElementById("scope-modal-overlay").classList.remove("open");
+  if (document.getElementById("scope-manage-overlay").style.display !== "none") loadManageList();
+}
+
+function createScope() {
+  var name     = (document.getElementById("scope-name-input")     || {}).value || "";
+  var platform = (document.getElementById("scope-platform-input") || {}).value || "";
+  var target   = (document.getElementById("scope-target-input")   || {}).value || "";
+  var sourceCode = (document.getElementById("scope-source-code-input") || {}).value || "";
+  var desc     = (document.getElementById("scope-desc-input")     || {}).value || "";
+  if (!name.trim()) { alert("Digite um nome para o engajamento"); return; }
+  fetch("/api/scopes", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({name:name.trim(), platform:platform.trim(),
+                          target:target.trim(), source_code:sourceCode.trim(),
+                          description:desc.trim(), activate:false})
+  }).then(function(r){return r.json();})
+  .then(function(d){
+    if (d.ok) { closeScopeModal(); loadScopes(); refreshEngagementHeader(); }
+    else alert(d.error || "Erro ao criar engajamento");
+  }).catch(function(){ alert("Erro de rede"); });
+}
+
+function syncActiveScope() {
+  var st = document.getElementById("scope-status");
+  fetch("/api/scopes/active").then(function(r){return r.json();}).then(function(active){
+    if (!active.scope) throw new Error("Nenhum engajamento ativo");
+    if ((active.scope.platform || "").toLowerCase() !== "bugcrowd") throw new Error("O engajamento ativo não é Bugcrowd");
+    if (st) { st.textContent = "Consultando API…"; st.className = "scope-status"; }
+    return fetch("/api/scopes/" + encodeURIComponent(active.active) + "/sync", {method:"POST"});
+  }).then(function(r){return r.json().then(function(d){return {ok:r.ok,data:d};});})
+  .then(function(result){
+    if (!result.ok) throw new Error(result.data.error || "Falha ao atualizar escopo");
+    var d = result.data;
+    if (st) { st.textContent = (d.changed ? "Escopo atualizado" : "Sem mudanças") + " · " + d.in_scope_count + " dentro"; st.className = "scope-status ok"; }
+    refreshEngagementHeader();
+  }).catch(function(err){ if (st) { st.textContent = err.message; st.className = "scope-status"; } });
+}
+
+function openScopeManage() {
+  document.getElementById("scope-manage-overlay").style.display = "flex";
+  loadManageList();
+}
+
+function closeScopeManage() {
+  document.getElementById("scope-manage-overlay").style.display = "none";
+}
+
+function deleteScope(id, name) {
+  if (!confirm("Excluir engajamento \"" + name + "\"? Esta acao nao pode ser desfeita.")) return;
+  fetch("/api/scopes/" + id, {method:"DELETE"})
+  .then(function(r){return r.json();})
+  .then(function(d){
+    if (d.ok) { loadScopes(); loadManageList(); refreshEngagementHeader(); }
+    else alert(d.error || "Erro ao excluir");
+  }).catch(function(){ alert("Erro de rede"); });
+}
+
+function loadManageList() {
+  fetch("/api/scopes").then(function(r){return r.json();})
+  .then(function(d){
+    var container = document.getElementById("scope-manage-list");
+    if (!container) return;
+    container.innerHTML = "";
+    var active = d.active || "";
+    var total  = (d.scopes||[]).length;
+    (d.scopes||[]).forEach(function(s){
+      var isActive = s.id === active;
+      var card = document.createElement("div");
+      card.style.cssText = "background:#1a1a1a;border:1px solid " + (isActive?"#00ff41":"#333")
+        + ";border-radius:6px;padding:12px 14px;position:relative;";
+      var badge    = isActive ? '<span style="font-size:11px;background:rgba(0,255,65,.15);color:#00ff41;border:1px solid #00ff41;border-radius:3px;padding:1px 6px;margin-left:8px;">ativo</span>' : "";
+      var platform = s.platform ? '<span style="font-size:12px;color:#888;margin-right:12px;">★ '+s.platform+'</span>' : "";
+      var target   = s.target   ? '<span style="font-size:12px;color:#888;">➜ '+s.target+'</span>'   : "";
+      var desc     = s.description ? '<div style="font-size:12px;color:#666;margin-top:5px;">'+s.description+'</div>' : "";
+      var created  = s.created ? '<span style="font-size:11px;color:#555;">'+s.created+'</span>' : "";
+      var canDel   = total > 1;
+      var delBtn   = canDel
+        ? '<button onclick="event.stopPropagation();deleteScope(\'' + s.id + "','" + s.name.replace(/'/g,"&#39;") + '\')"'
+          + ' style="position:absolute;top:10px;right:10px;background:rgba(255,80,80,.15);border:1px solid #ff5050;border-radius:4px;color:#ff5050;cursor:pointer;font-size:11px;padding:2px 8px;">&#10005; Excluir</button>'
+        : "";
+      card.innerHTML = delBtn
+        + '<div style="display:flex;align-items:center;justify-content:space-between;margin-right:80px;">'
+        + '<span style="font-weight:600;color:#eee;font-size:14px;cursor:pointer;" onclick="activateScope(\''+s.id+'\')">'+s.name+badge+'</span>'
+        + created + '</div>'
+        + '<div style="margin-top:5px;">'+platform+target+'</div>'
+        + desc;
+      container.appendChild(card);
+    });
+    if (!total) {
+      container.innerHTML = '<p style="color:#555;font-size:13px;text-align:center;">Nenhum engajamento. Crie o primeiro.</p>';
+    }
+  }).catch(function(){});
+}
+
+function activateScope(id) { _activateEngagement(id, loadManageList); }
+
+// ── descoberta de programas na conta Bugcrowd ──────────────────────────────
+var _remotePrograms = [];
+
+function openDiscovery() {
+  document.getElementById("scope-manage-overlay").style.display = "flex";
+  var panel = document.getElementById("scope-remote-panel");
+  if (panel) panel.style.display = "block";
+  var st = document.getElementById("scope-remote-status");
+  if (st) st.textContent = "Consultando a conta…";
+  fetch("/api/engagements?remote=1")
+  .then(function(r){ return r.json().then(function(d){ return {ok: r.ok, data: d}; }); })
+  .then(function(res){
+    if (!res.ok) throw new Error(res.data.error || "Falha na API");
+    var remote = res.data.remote || {};
+    if (!remote.ok) throw new Error(remote.error || "Falha na API");
+    _remotePrograms = remote.items || [];
+    if (st) st.textContent = _remotePrograms.length + " programas";
+    loadManageList();
+    renderRemoteList();
+  }).catch(function(err){
+    _remotePrograms = [];
+    if (st) st.textContent = err.message;
+    renderRemoteList();
+  });
+}
+
+function renderRemoteList() {
+  var container = document.getElementById("scope-remote-list");
+  if (!container) return;
+  var filter = ((document.getElementById("scope-remote-filter") || {}).value || "").toLowerCase();
+  var localCodes = {};
+  (window._localScopes || []).forEach(function(s){ localCodes[(s.source_code || "").toLowerCase()] = true; });
+  container.innerHTML = "";
+  var rows = _remotePrograms.filter(function(p){
+    var code = (p.code || "").toLowerCase();
+    var name = (p.name || "").toLowerCase();
+    return !filter || code.indexOf(filter) >= 0 || name.indexOf(filter) >= 0;
+  });
+  if (!rows.length) {
+    container.innerHTML = '<p style="color:#666;font-size:12px;">Nenhum programa encontrado.</p>';
+    return;
+  }
+  rows.slice(0, 200).forEach(function(p){
+    var registered = !!localCodes[(p.code || "").toLowerCase()];
+    var row = document.createElement("div");
+    row.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border:1px solid #222;border-radius:4px;background:#141414;";
+    var label = document.createElement("div");
+    label.innerHTML = '<div style="color:#eee;font-size:13px;">' + _esc(p.code) + '</div>'
+      + '<div style="color:#777;font-size:11px;">' + _esc(p.name) + ' · ' + _esc(p.state) + '</div>';
+    var btn = document.createElement("button");
+    btn.textContent = registered ? "registrado" : "Registrar";
+    btn.disabled = registered;
+    btn.style.cssText = "padding:3px 10px;border-radius:4px;border:1px solid "
+      + (registered ? "#333" : "#00ff41") + ";background:transparent;color:"
+      + (registered ? "#666" : "#00ff41") + ";cursor:"
+      + (registered ? "default" : "pointer") + ";font-size:12px;";
+    btn.onclick = function(){ registerRemote(p.code, p.name, btn); };
+    row.appendChild(label);
+    row.appendChild(btn);
+    container.appendChild(row);
+  });
+}
+
+function registerRemote(code, name, btn) {
+  if (!code) return;
+  if (btn) { btn.disabled = true; btn.textContent = "registrando…"; }
+  fetch("/api/engagements/register", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({code: code, name: name || code})
+  }).then(function(r){ return r.json().then(function(d){ return {ok: r.ok, data: d}; }); })
+  .then(function(res){
+    if (!res.ok) throw new Error(res.data.error || "Falha ao registrar");
+    loadScopes();
+    loadManageList();
+    var st = document.getElementById("scope-remote-status");
+    if (st) st.textContent = code + " registrado · sincronize antes de ativar";
+    setTimeout(renderRemoteList, 50);
+  }).catch(function(err){
+    alert(err.message);
+    if (btn) { btn.disabled = false; btn.textContent = "Registrar"; }
+  });
+}
+
+// fecha manage ao clicar fora
+document.addEventListener("click", function(e){
+  if (e.target === document.getElementById("scope-manage-overlay")) closeScopeManage();
+});
+
+// Fecha modal ao clicar fora
+document.addEventListener("click", function(e){
+  var overlay = document.getElementById("scope-modal-overlay");
+  if (e.target === overlay) closeScopeModal();
+});
+
+// Carrega ao iniciar
+loadScopes();
+refreshEngagementHeader();
+</script>
+
+<script id="presets-js">
+// ── PRESETS ──────────────────────────────────────────────────────────────────
+let _presetsData = null;
+
+async function loadPresets() {
+  try {
+    const r = await fetch('/api/presets');
+    _presetsData = await r.json();
+    const sel = document.getElementById('preset-select');
+    if (!sel) return;
+    sel.innerHTML = '';
+    (_presetsData.presets || []).forEach(p => {
+      const opt = document.createElement('option');
+      opt.value = p.id;
+      opt.textContent = p.name;
+      if (p.id === _presetsData.active) opt.selected = true;
+      sel.appendChild(opt);
+    });
+    updatePresetDesc(sel.value);
+  } catch(e) {
+    console.error('[presets] load error', e);
+  }
+}
+
+function updatePresetDesc(id) {
+  const desc = document.getElementById('preset-desc');
+  if (!desc || !_presetsData) return;
+  const p = (_presetsData.presets || []).find(x => x.id === id);
+  desc.textContent = p ? (p.description || '') : '';
+}
+
+function onPresetSelectChange() {
+  const sel = document.getElementById('preset-select');
+  if (sel) updatePresetDesc(sel.value);
+  const st  = document.getElementById('preset-status');
+  if (st) { st.textContent = ''; st.className = 'preset-status'; }
+  const btn = document.getElementById('preset-apply-btn');
+  if (btn) { btn.className = 'preset-btn preset-btn-apply'; btn.textContent = '\u25B6 Aplicar'; }
+}
+
+async function applyPreset() {
+  const sel = document.getElementById('preset-select');
+  if (!sel || !sel.value) return;
+  const btn = document.getElementById('preset-apply-btn');
+  const st  = document.getElementById('preset-status');
+  if (btn) btn.textContent = '...';
+  try {
+    const r = await fetch('/api/presets/apply', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ id: sel.value })
+    });
+    const data = await r.json();
+    if (data.ok) {
+      if (btn) { btn.textContent = '\u2713 Aplicado'; btn.classList.add('ok'); }
+      if (st)  { st.textContent = 'ativo: ' + sel.value; st.className = 'preset-status ok'; }
+      if (_presetsData) _presetsData.active = sel.value;
+    } else {
+      if (btn) { btn.textContent = '\u25B6 Aplicar'; btn.className = 'preset-btn preset-btn-apply'; }
+      if (st)  { st.textContent = data.error || 'erro'; st.className = 'preset-status err'; }
+    }
+  } catch(e) {
+    if (btn) { btn.textContent = '\u25B6 Aplicar'; btn.className = 'preset-btn preset-btn-apply'; }
+    if (st)  { st.textContent = 'falha de rede'; st.className = 'preset-status err'; }
+  }
+}
+
+function _slotVal(id) {
+  const el = document.getElementById(id);
+  return el ? el.value.trim() : '';
+}
+
+function openSavePresetModal() {
+  // Pré-preenche com preset ativo
+  const active = _presetsData && _presetsData.active;
+  const preset = active && _presetsData.presets.find(p => p.id === active);
+  const m = (preset && preset.models) || {};
+  const fill = (mid, apid, slot) => {
+    const cfg = m[slot] || {};
+    const mel = document.getElementById(mid);
+    const ael = document.getElementById(apid);
+    if (mel) mel.value = cfg.model || '';
+    if (ael) ael.value = cfg.api   || 'refuseless';
+  };
+  fill('pm-orch-model','pm-orch-api','orchestrator');
+  fill('pm-exec-model','pm-exec-api','executor');
+  fill('pm-aud1-model','pm-aud1-api','auditor1');
+  fill('pm-aud2-model','pm-aud2-api','auditor2');
+  fill('pm-aud3-model','pm-aud3-api','auditor3');
+  document.getElementById('preset-name-input').value = '';
+  document.getElementById('preset-modal-overlay').classList.add('open');
+}
+
+function closePresetModal() {
+  document.getElementById('preset-modal-overlay').classList.remove('open');
+}
+
+async function savePreset() {
+  const name = _slotVal('preset-name-input');
+  if (!name) { alert('Digite um nome para o preset'); return; }
+  const models = {
+    orchestrator: { model: _slotVal('pm-orch-model'), api: _slotVal('pm-orch-api') },
+    executor:     { model: _slotVal('pm-exec-model'), api: _slotVal('pm-exec-api') },
+    auditor1:     { model: _slotVal('pm-aud1-model'), api: _slotVal('pm-aud1-api') },
+    auditor2:     { model: _slotVal('pm-aud2-model'), api: _slotVal('pm-aud2-api') },
+    auditor3:     { model: _slotVal('pm-aud3-model'), api: _slotVal('pm-aud3-api') }
+  };
+  try {
+    const r = await fetch('/api/presets/save', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ name, models })
+    });
+    const data = await r.json();
+    if (data.ok) {
+      closePresetModal();
+      await loadPresets();
+      const sel = document.getElementById('preset-select');
+      if (sel && data.active) sel.value = data.active;
+    } else {
+      alert('Erro ao salvar: ' + (data.error || 'desconhecido'));
+    }
+  } catch(e) {
+    alert('Falha de rede ao salvar preset');
+  }
+}
+
+// Carrega presets ao inicializar
+document.addEventListener('DOMContentLoaded', loadPresets);
+// Fallback para páginas que já terminaram de carregar
+if (document.readyState !== 'loading') loadPresets();
+</script>
+
+
+<script id="preset-selector-js">
+(function(){
+  function loadPresets(){
+    fetch('/api/presets').then(r=>r.json()).then(data=>{
+      var sel = document.getElementById('preset-select');
+      if(!sel) return;
+      sel.innerHTML = '';
+      (data.presets||[]).forEach(function(p){
+        var opt = document.createElement('option');
+        opt.value = p.id;
+        opt.textContent = p.id + (p.description ? ' — ' + p.description.substring(0,50) : '');
+        if(p.active) opt.selected = true;
+        sel.appendChild(opt);
+      });
+      updatePresetInfo(data.active, data.presets||[]);
+    }).catch(function(){
+      var sel = document.getElementById('preset-select');
+      if(sel){ sel.innerHTML = '<option value="general">general (default)</option>'; }
+    });
+  }
+
+  function updatePresetInfo(activeId, presets){
+    var p = presets.find(function(x){ return x.id === activeId; });
+    var info = document.getElementById('preset-info');
+    if(info && p){
+      info.textContent = '\u{1F916} ' + (p.orchestrator||'?') + ' | ⚡ ' + (p.executor||'?');
+    }
+  }
+
+  window.applyPreset = function(presetId){
+    if(!presetId) return;
+    var status = document.getElementById('preset-status');
+    if(status){ status.textContent = 'aplicando...'; status.className = 'preset-status'; }
+    fetch('/api/presets/active', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({id: presetId})
+    }).then(r=>r.json()).then(function(d){
+      if(d.ok){
+        if(status){ status.textContent = '✓ ok'; status.className = 'preset-status ok'; }
+        var info = document.getElementById('preset-info');
+        if(info){ info.textContent = '\u{1F916} ' + (d.orchestrator||'?') + ' | ⚡ ' + (d.executor||'?'); }
+        setTimeout(function(){ if(status){ status.textContent=''; status.className='preset-status'; } }, 2500);
+      } else {
+        if(status){ status.textContent = 'erro'; status.className = 'preset-status err'; }
+      }
+    }).catch(function(){
+      if(status){ status.textContent = 'erro'; status.className = 'preset-status err'; }
+    });
+  };
+
+  document.addEventListener('DOMContentLoaded', loadPresets);
+  if(document.readyState !== 'loading') loadPresets();
+})();
+</script>
+</body>
+</html>

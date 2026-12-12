@@ -1,0 +1,18 @@
+[Unit]
+Description=VulnLab egress allowlist proxy (CONNECT)
+After=vulnlab-egress.service network-online.target
+Requires=vulnlab-egress.service
+
+[Service]
+Type=simple
+User=seu-usuario
+Group=seu-usuario
+WorkingDirectory=/lab/vulnlab
+ExecStart=/lab/vulnlab/.venv/bin/python -m agents.egress_proxy --bind 10.200.0.1 --port 3128 --hosts-file /etc/vulnlab/scope_hosts.txt
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

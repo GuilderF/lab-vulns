@@ -1,0 +1,113 @@
+{
+  "active": "bug-bounty",
+  "presets": [
+    {
+      "id": "bug-bounty",
+      "name": "Bug Bounty",
+      "description": "Claude como orquestrador + abliterated como executor/auditores",
+      "models": {
+        "orchestrator": {
+          "model": "claude-sonnet-4-6",
+          "api": "anthropic"
+        },
+        "executor": {
+          "model": "glm-5.3-abliterated",
+          "api": "refuseless"
+        },
+        "auditor1": {
+          "model": "deepseek-v4-pro",
+          "api": "refuseless"
+        },
+        "auditor2": {
+          "model": "kimi-k3.1-pro",
+          "api": "refuseless"
+        },
+        "auditor3": {
+          "model": "qwen4-35b-abliterated",
+          "api": "refuseless"
+        }
+      }
+    },
+    {
+      "id": "programa-research",
+      "name": "programa Research",
+      "description": "Raciocínio longo: Kimi como orquestrador, mix abliterated+standard",
+      "models": {
+        "orchestrator": {
+          "model": "kimi-k3.1-pro",
+          "api": "refuseless"
+        },
+        "executor": {
+          "model": "glm-5.3-abliterated",
+          "api": "refuseless"
+        },
+        "auditor1": {
+          "model": "deepseek-v4-pro",
+          "api": "refuseless"
+        },
+        "auditor2": {
+          "model": "deepseek-v4-1-flash-1017-abliterated",
+          "api": "refuseless"
+        },
+        "auditor3": {
+          "model": "qwen4-35b-abliterated",
+          "api": "refuseless"
+        }
+      }
+    },
+    {
+      "id": "full-refuseless",
+      "name": "Full Refuseless",
+      "description": "100% via API refuseless — sem Claude, máximo sem censura",
+      "models": {
+        "orchestrator": {
+          "model": "deepseek-v4-pro",
+          "api": "refuseless"
+        },
+        "executor": {
+          "model": "glm-5.3-abliterated",
+          "api": "refuseless"
+        },
+        "auditor1": {
+          "model": "deepseek-v4-1-flash-1017-abliterated",
+          "api": "refuseless"
+        },
+        "auditor2": {
+          "model": "kimi-k3.1-pro",
+          "api": "refuseless"
+        },
+        "auditor3": {
+          "model": "qwen4-35b-abliterated",
+          "api": "refuseless"
+        }
+      }
+    },
+    {
+      "id": "speed-flash",
+      "name": "Speed Flash",
+      "description": "Modelos flash/rápidos em todos os slots para ciclos velozes",
+      "models": {
+        "orchestrator": {
+          "model": "deepseek-flash",
+          "api": "refuseless"
+        },
+        "executor": {
+          "model": "deepseek-v4-1-flash-1017-abliterated",
+          "api": "refuseless"
+        },
+        "auditor1": {
+          "model": "minimax-m3-1-flash",
+          "api": "refuseless"
+        },
+        "auditor2": {
+          "model": "deepseek-flash",
+          "api": "refuseless"
+        },
+        "auditor3": {
+          "model": "minimax-m3-1-flash",
+          "api": "refuseless"
+        }
+      }
+    }
+  ]
+}

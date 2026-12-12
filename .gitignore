@@ -1,0 +1,43 @@
+# secrets
+.env
+.env.bak*
+*.bak
+*.bak-*
+*.bak_*
+*.pause_bak
+*.presets_bak
+*.scope_bak
+*.engmgmt_bak
+*.programa.bak
+
+# runtime / build
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+
+# recon outputs and reports (target-specific, may contain PII/sensitive data)
+reports/
+programa-autorizado/
+recon/
+scope/snapshots/
+active/
+notes/
+data/guided_tasks/
+data/external_evidence/
+
+# staging de deploy (nao versionar)
+_patch_stage/
+
+# evidencias e log (nao versionar)
+data/active_evidence/
+data/external_evidence/
+app.log
+
+# artefatos de engajamento (nao versionar)
+data/*hosts*.txt
+data/engagements/
+scope/*.json
+scope/*.tsv
+scope/*scope*.txt
+*.log

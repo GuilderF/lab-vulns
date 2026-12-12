@@ -1,0 +1,258 @@
+{
+  "_comment": "Presets de modelos para o VulnLab — refuseless API (abliterados e nao-abliterados) + Anthropic API",
+  "_api_base": {
+    "refuseless": "https://api.refuseless.ai/v1",
+    "anthropic": "https://api.anthropic.com"
+  },
+
+  "presets": {
+
+    "general": {
+      "_description": "Configuracao padrao atual — bug bounty e recon geral",
+      "orchestrator": {
+        "model": "claude-sonnet-4-6",
+        "provider": "anthropic",
+        "abliterated": false,
+        "context_window": 200000,
+        "notes": "Orquestrador principal — raciocinio complexo, planejamento de ciclos"
+      },
+      "executor": {
+        "model": "glm-5.3-abliterated",
+        "provider": "refuseless",
+        "abliterated": true,
+        "speed_tok_s": null,
+        "notes": "Executa comandos de recon, geracao de payloads simples"
+      },
+      "auditors": [
+        {
+          "slot": 1,
+          "model": "deepseek-v4.1-flash-abliterated",
+          "provider": "refuseless",
+          "abliterated": true,
+          "notes": "Triagem rapida, validacao de outputs"
+        },
+        {
+          "slot": 2,
+          "model": "kimi-k3.1-pro",
+          "provider": "refuseless",
+          "abliterated": false,
+          "context_window": 1000000,
+          "price_input_1m": 0.25,
+          "price_output_1m": 2.50,
+          "notes": "Analise profunda, contexto longo para cadeias longas"
+        },
+        {
+          "slot": 3,
+          "model": "qwen4-35b-abliterated",
+          "provider": "refuseless",
+          "abliterated": true,
+          "notes": "Perspectiva independente, geracao de variantes"
+        }
+      ]
+    },
+
+    "programa-autorizado": {
+      "_description": "Pesquisa de zero-day no alvo PDF Reader para submissao ao programa",
+      "_target": "alvo PDF Reader (latest, Windows x64)",
+      "_engagement": "programa submission — RCE via JS engine / PDF parser",
+      "orchestrator": {
+        "model": "claude-sonnet-4-6",
+        "provider": "anthropic",
+        "abliterated": false,
+        "context_window": 200000,
+        "notes": "Planejamento de ciclos programa, sintese de crashes, decisao de exploit path"
+      },
+      "executor": {
+        "model": "glm-5.3-abliterated",
+        "provider": "refuseless",
+        "abliterated": true,
+        "notes": "Gera PDFs mutados, payloads JS/XFA, ROP chains, scripts de fuzzing"
+      },
+      "auditors": [
+        {
+          "slot": 1,
+          "model": "deepseek-v4.1-flash-abliterated",
+          "provider": "refuseless",
+          "abliterated": true,
+          "price_input_1m": 0.08,
+          "price_output_1m": 0.08,
+          "speed_tok_s": null,
+          "notes": "Triagem de crashes do WinDbg — rapido e barato para alto volume"
+        },
+        {
+          "slot": 2,
+          "model": "kimi-k3.1-pro",
+          "provider": "refuseless",
+          "abliterated": false,
+          "context_window": 1000000,
+          "price_input_1m": 0.25,
+          "price_output_1m": 2.50,
+          "speed_tok_s": 200,
+          "notes": "Root cause analysis profunda — contexto 1M ideal para exploit chains longas e logs de debugger"
+        },
+        {
+          "slot": 3,
+          "model": "qwen4-35b-abliterated",
+          "provider": "refuseless",
+          "abliterated": true,
+          "notes": "Verificacao independente do PoC, geracao de variantes do trigger"
+        }
+      ]
+    },
+
+    "programa-fast": {
+      "_description": "programa modo rapido — foco em volume de fuzzing e triagem barata",
+      "orchestrator": {
+        "model": "kimi-k3.1-pro",
+        "provider": "refuseless",
+        "abliterated": false,
+        "context_window": 1000000,
+        "price_input_1m": 0.25,
+        "price_output_1m": 2.50,
+        "notes": "Orquestrador alternativo quando Claude nao esta disponivel — 1M ctx para sessoes longas"
+      },
+      "executor": {
+        "model": "glm-5.3-abliterated",
+        "provider": "refuseless",
+        "abliterated": true,
+        "notes": "Mesmo executor — geração de payloads e execução de ferramentas"
+      },
+      "auditors": [
+        {
+          "slot": 1,
+          "model": "deepseek-v4.1-flash-fast",
+          "provider": "refuseless",
+          "abliterated": false,
+          "context_window": 1000000,
+          "price_input_1m": 0.01,
+          "price_output_1m": 0.08,
+          "speed_tok_s": 170,
+          "notes": "NAO abliterado — mais barato que a versao abliterada, bom para triagem"
+        },
+        {
+          "slot": 2,
+          "model": "minimax-m3.1-flash",
+          "provider": "refuseless",
+          "abliterated": false,
+          "context_window": 1000000,
+          "price_input_1m": 0.02,
+          "price_output_1m": 0.08,
+          "speed_tok_s": 300,
+          "notes": "NAO abliterado — mais rapido (300 tok/s), bom para analise de volume alto de crashes"
+        },
+        {
+          "slot": 3,
+          "model": "deepseek-v4.1-flash-abliterated",
+          "provider": "refuseless",
+          "abliterated": true,
+          "notes": "Abliterado para analise sem restricoes de conteudo tecnico"
+        }
+      ]
+    },
+
+    "exploit-dev": {
+      "_description": "Desenvolvimento de exploit — auditores especializados em analise de baixo nivel",
+      "orchestrator": {
+        "model": "claude-sonnet-4-6",
+        "provider": "anthropic",
+        "abliterated": false,
+        "notes": "Coordena desenvolvimento do exploit: primitivas -> ROP -> shellcode"
+      },
+      "executor": {
+        "model": "glm-5.3-abliterated",
+        "provider": "refuseless",
+        "abliterated": true,
+        "notes": "Gera ROP chains, shellcode, gadgets, bypass tecnicas"
+      },
+      "auditors": [
+        {
+          "slot": 1,
+          "model": "kimi-k3.1-pro",
+          "provider": "refuseless",
+          "abliterated": false,
+          "context_window": 1000000,
+          "notes": "Analisa confiabilidade do exploit, sugere melhorias na estabilidade"
+        },
+        {
+          "slot": 2,
+          "model": "qwen4-35b-abliterated",
+          "provider": "refuseless",
+          "abliterated": true,
+          "notes": "Revisao tecnica de assembly/ROP, identifica erros em gadgets"
+        },
+        {
+          "slot": 3,
+          "model": "deepseek-v4.1-flash-abliterated",
+          "provider": "refuseless",
+          "abliterated": true,
+          "notes": "Triagem rapida de crash dumps, filtragem de crashes exploitaveis"
+        }
+      ]
+    }
+  },
+
+  "model_catalog": {
+    "_description": "Todos os modelos disponiveis com seus atributos",
+    "refuseless": [
+      {
+        "id": "glm-5.3-abliterated",
+        "abliterated": true,
+        "use_case": "executor, geracao de payloads e comandos sem restricoes"
+      },
+      {
+        "id": "deepseek-v4.1-flash-abliterated",
+        "abliterated": true,
+        "use_case": "auditor rapido, triagem de saidas"
+      },
+      {
+        "id": "kimi-k3.1-pro",
+        "abliterated": false,
+        "context_window": 1000000,
+        "price_input_1m": 0.25,
+        "price_output_1m": 2.50,
+        "cached_input_1m": 0.15,
+        "speed_tok_s": 200,
+        "max_output": 128000,
+        "quantization": "MXFP4",
+        "use_case": "analise profunda, exploit chains longas, root cause analysis"
+      },
+      {
+        "id": "qwen4-35b-abliterated",
+        "abliterated": true,
+        "use_case": "auditoria independente, geracao de variantes"
+      },
+      {
+        "id": "deepseek-v4.1-flash-fast",
+        "abliterated": false,
+        "context_window": 1000000,
+        "price_input_1m": 0.01,
+        "price_output_1m": 0.08,
+        "cached_input_1m": 0.002,
+        "speed_tok_s": 170,
+        "max_output": 256000,
+        "quantization": "FP8",
+        "use_case": "volume alto, triagem barata de crashes"
+      },
+      {
+        "id": "minimax-m3.1-flash",
+        "abliterated": false,
+        "context_window": 1000000,
+        "price_input_1m": 0.02,
+        "price_output_1m": 0.08,
+        "cached_input_1m": 0.002,
+        "speed_tok_s": 300,
+        "max_output": 500000,
+        "quantization": "FP8",
+        "use_case": "analise de alto volume, resposta rapida"
+      }
+    ],
+    "anthropic": [
+      {
+        "id": "claude-sonnet-4-6",
+        "abliterated": false,
+        "context_window": 200000,
+        "use_case": "orquestrador principal — raciocinio complexo, planejamento estrategico"
+      }
+    ]
+  }
+}

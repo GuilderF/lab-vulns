@@ -1,0 +1,12 @@
+[Unit]
+Description=VulnLab egress netns (lane ativa)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/vulnlab-egress-setup --boot
+
+[Install]
+WantedBy=multi-user.target
