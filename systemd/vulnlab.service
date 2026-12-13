@@ -7,9 +7,9 @@ Wants=network-online.target
 Type=simple
 User=seu-usuario
 Group=seu-usuario
-WorkingDirectory=/lab/vulnlab
-EnvironmentFile=-/lab/vulnlab/.env
-ExecStart=/lab/vulnlab/.venv/bin/python /lab/vulnlab/app.py
+WorkingDirectory=/opt/lab-vulns
+EnvironmentFile=-/opt/lab-vulns/.env
+ExecStart=/opt/lab-vulns/.venv/bin/python /opt/lab-vulns/app.py
 Restart=on-failure
 RestartSec=5
 # NoNewPrivileges fica false de proposito: o app precisa chamar
