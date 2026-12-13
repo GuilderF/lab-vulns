@@ -3,13 +3,13 @@
 # Uso: sudo /usr/local/sbin/vulnlab-egress-setup [--boot]
 set -euo pipefail
 
-PROJECT=/lab/vulnlab
+PROJECT=/opt/lab-vulns
 NS=vulnlab-egress
 VH=vulnlab-egress0
 VN=vulnlab-egress1
-HOST_IP=10.200.0.1
-HOST_CIDR=10.200.0.1/30
-NS_CIDR=10.200.0.2/30
+HOST_IP=192.0.2.1
+HOST_CIDR=192.0.2.1/30
+NS_CIDR=192.0.2.2/30
 PROXY_PORT=3128
 
 install -d -m 0755 /etc/vulnlab
@@ -92,7 +92,7 @@ table inet vulnlab_egress {
   }
   chain postrouting {
     type nat hook postrouting priority srcnat; policy accept;
-    ip saddr 10.200.0.2 ip daddr @raw_v4 masquerade
+    ip saddr 192.0.2.2 ip daddr @raw_v4 masquerade
   }
 }
 EOF
