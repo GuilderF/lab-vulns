@@ -51,7 +51,7 @@ class Config:
     PASSIVE_MIN_INTERVAL = float(_env("PASSIVE_MIN_INTERVAL", "1.0"))
     PASSIVE_TIMEOUT = int(_env("PASSIVE_TIMEOUT", "15"))
     PASSIVE_FOLLOW_REDIRECTS = _bool("PASSIVE_FOLLOW_REDIRECTS", True)
-    # UA identificável é exigência de programa: configure com seu handle Bugcrowd.
+    # UA identificável é exigência de programa: configure com seu identificador no programa de bug bounty autorizado.
     PASSIVE_UA = _env("PASSIVE_UA", "VulnLab-Research/1.0 (contato nao configurado)")
 
     # Execução real de ferramentas do Kali pelo Executor (desligado por padrão)
@@ -70,7 +70,7 @@ class Config:
         "LAB_ALLOWED_TARGETS", "127.0.0.1/32,192.168.0.0/24").split(",") if t.strip()]
     LAB_ALLOWED_DOMAINS = [d.strip() for d in _env(
         "LAB_ALLOWED_DOMAINS",
-        ".nubank.com.br,.nu.com.mx,.nu.com.co,.nubank.world,"
+        ".exemplo.com,"
         "crt.sh,.crt.sh,otx.alienvault.com,raw.githubusercontent.com,github.com,codeload.github.com,"
         "api.shodan.io,virustotal.com,www.virustotal.com",
     ).split(",") if d.strip()]
