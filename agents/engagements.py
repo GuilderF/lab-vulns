@@ -1,6 +1,6 @@
 """Registro de engajamentos Bugcrowd (multi-programa).
 
-O lab opera QUALQUER programa da Bugcrowd; a programa-autorizado é o engajamento ativo inicial.
+O lab opera QUALQUER programa da Bugcrowd; o engajamento de exemplo é apenas um placeholder inicial.
 Fonte remota: Hacker API (/v1/engagements). Fonte local: scopes.json (id, code,
 plataforma) + snapshots por código.
 """
@@ -30,7 +30,7 @@ def _read_registry() -> dict:
         except (OSError, ValueError):
             pass
     return {"active": "programa-autorizado", "scopes": [{"id": "programa-autorizado", "source_code": DEFAULT_CODE,
-                                           "name": "programa-autorizado Managed Bug Bounty",
+                                           "name": "Programa de bug bounty autorizado (exemplo fictício)",
                                            "platform": "Bugcrowd"}]}
 
 
