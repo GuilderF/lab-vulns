@@ -1,4 +1,4 @@
-"""Atualiza .env do VulnLab: auth do painel + engajamento único programa-autorizado.
+"""Atualiza .env do VulnLab: auth do painel + engajamento de exemplo fictício.
 
 Uso:
     VULNLAB_DASH_PASSWORD='...' .venv/bin/python scope/update_env.py
@@ -18,7 +18,7 @@ ENV = ROOT / ".env"
 
 SET = {
     "DASHBOARD_USER": "seu-usuario",
-    "ENGAGEMENT_NAME": "programa-autorizado Managed Bug Bounty",
+    "ENGAGEMENT_NAME": "Programa de bug bounty autorizado (exemplo fictício)",
     "ENGAGEMENT_TYPE": "bug_bounty",
     "MODEL_PRESET": "general",
     "PASSIVE_COLLECTOR_ENABLED": "true",
