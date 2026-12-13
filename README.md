@@ -1,95 +1,63 @@
-# VulnLab
+<p align="center"><img src="assets/banner.webp" alt="LabVulns" width="100%"></p>
 
-Painel web para orquestrar agentes de IA no Kali, com **um único engajamento
-ativo: programa autorizado Managed Bug Bounty (Bugcrowd `programa-autorizado`)**.
+# LabVulns
 
-## Rodar
+![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
+![Flask](https://img.shields.io/badge/Flask-dashboard-000000?logo=flask&logoColor=white)
+![Cybersecurity](https://img.shields.io/badge/cybersecurity-lab-00C853)
+![Bug Bounty](https://img.shields.io/badge/bug--bounty-autorizado-FF6D00)
+![Status](https://img.shields.io/badge/status-laborat%C3%B3rio-blue)
 
-    cd /lab/vulnlab
-    .venv/bin/python app.py          # http://<ip-do-kali>:5000
+Laboratório de varredura e gestão de vulnerabilidades com dashboard web, gate de escopo autorizado e agentes locais de IA, feito para estudos de segurança ofensiva em ambiente controlado e para um programa de bug bounty autorizado.
 
-## Autenticação (obrigatória)
+> ⚠️ **Aviso de uso:** utilize somente em laboratório próprio ou em alvos com autorização expressa e escopo definido. Nunca execute varreduras contra sistemas de terceiros sem permissão. Os exemplos deste repositório são fictícios e rotulados como exemplo.
 
-O painel exige HTTP Basic em todas as rotas. A checagem falha **fechada**: sem
-`DASHBOARD_PASSWORD` no `.env`, nenhuma rota responde.
+## O que é
 
-    DASHBOARD_USER=seu-usuario
-    DASHBOARD_PASSWORD=<defina no .env>
+O LabVulns (VulnLab) é um painel web em Python/Flask que orquestra agentes de IA e ferramentas de reconhecimento com uma regra central: **nada sai do escopo autorizado**. Antes de qualquer ação externa, um gate determinístico valida o alvo contra o snapshot oficial do escopo do engajamento ativo; fora do escopo, a ação é recusada.
 
-Basic sobre HTTP trafega em base64. Para uso fora da LAN, prefira túnel SSH ou
-Tailscale, ou coloque TLS na frente.
+## Destaques
 
-## Escopo
+- **Gate de escopo (fail-closed):** host exato, sem inferir subdomínios; exclusões vencem inclusões; sem senha configurada, o painel não responde.
+- **Coleta tipada:** o orquestrador devolve um plano JSON estruturado e o executor só roda ações tipadas e validadas (sem shell livre).
+- **Lane ativa controlada:** perfis fechados de varredura (por exemplo, nmap, curl e nuclei) com validação prévia e confirmação explícita.
+- **Dashboard em tempo real:** Flask + Socket.IO, autenticação HTTP Basic em todas as rotas.
+- **Agentes de IA configuráveis:** provedores e modelos definidos por variáveis de ambiente, sem segredos no código.
+- **Testes automatizados:** suíte pytest cobrindo gate de escopo, lane ativa, proxy de saída e APIs.
 
-Fonte de verdade: `scope/snapshots/bugcrowd/programa-autorizado/latest.json`
-(sincronizado pela Hacker API com `scope/bugcrowd_snapshot.py`).
+## Tecnologias
 
-- Host exato, sem inferir subdomínio (regra do brief da programa autorizado).
-- `out_of_scope` vence; entradas `host/caminho` viram exclusão de path.
-- Hosts que você mesmo provisionar entram em `data/manual_scope_hosts.txt`
-  (um por linha, nunca wildcard).
-- Nada é adicionado à allowlist em runtime (sem H1, sem SCOPE.md, sem inscope.txt).
+- Python 3.11+
+- Flask e Flask-SocketIO
+- Agentes de IA via APIs compatíveis (configuráveis por .env)
+- Ferramentas de laboratório: nmap, httpx, nuclei, subfinder e similares
+- systemd (units de exemplo em systemd/)
 
-## Executor de coleta tipada
+## Como executar
 
-O caminho operacional é a tarefa `external_plan`: o Orquestrador devolve JSON
-com ações declarativas (método, URL, headers permitidos, corpo opcional e
-justificativa). Cada ação é validada contra o snapshot, aprovada individualmente
-no painel e só então executada.
+    git clone https://github.com/GuilderF/lab-vulns.git
+    cd lab-vulns
+    python3 -m venv .venv
+    .venv/bin/pip install -r requirements.txt
+    cp .env.example .env
+    .venv/bin/python app.py
 
-Limites: 12 ações por plano, 64 KB de corpo por requisição, headers sem
-`Cookie`/`Authorization`, HTTPS, redirect só dentro do escopo (máx. 5 hops),
-1 req/s por host, IP fixado na conexão (sem segundo DNS), 200 KB de resposta.
+Defina DASHBOARD_USER e DASHBOARD_PASSWORD no arquivo .env antes de subir o painel. Depois, acesse o dashboard no endereço local configurado (padrão: http://127.0.0.1:5000).
 
-Evidência por ação em `data/external_evidence/task-N/`: `<id>.body` e `<id>.json`
-com timestamp UTC, request headers, IPs resolvidos, certificado TLS, status,
-headers de resposta, SHA-256 do corpo, truncamento e cadeia de redirects.
+Para rodar os testes automatizados (dados fictícios):
 
-## Lane ativa (teste com ferramenta)
+    .venv/bin/python -m pytest -q
 
-CLI, com validação de escopo e confirmação explícita:
+## Estrutura
 
-    .venv/bin/python scripts/active_run.py --profile nmap_tcp \
-        --target <ip-do-alvo-autorizado> --ports 1-10000 --rate 300 --host-timeout 300 --yes
+- app.py — dashboard web e APIs
+- agents/ — orquestração, gate de escopo, lane ativa e proxy de saída
+- scope/ — sincronização e verificação do escopo autorizado
+- scripts/ e systemd/ — exemplos de implantação em laboratório (IPs e caminhos fictícios)
+- tests/ — testes automatizados com dados fictícios
 
-    .venv/bin/python scripts/active_run.py --profile curl_get \
-        --target https://exemplo.com/robots.txt --yes
+Artefatos de execução (logs, snapshots de escopo, resultados de recon e .env) ficam fora do versionamento, conforme o .gitignore.
 
-Perfis: `nmap_tcp` (lane raw, só IP dedicado), `curl_get` e `nuclei_web` (via
-proxy). A validação é feita duas vezes: no app e no wrapper root.
+## Autor
 
-Enforcement de rede (não é regex):
-
-- netns `vulnlab-egress` com veth e default drop; só alcança o proxy em
-  `10.200.0.1:3128` e os IPs de `/etc/vulnlab/raw_targets.txt`;
-- proxy CONNECT valida o hostname contra `/etc/vulnlab/scope_hosts.txt`;
-- wrapper `/usr/local/sbin/vulnlab-run` reconstrói o argv (nunca aceita argv
-  cru), roda como `nobody` dentro do netns e grava a saída em
-  `/var/lib/vulnlab/spool/`;
-- `sudoers.d/vulnlab-run` libera só o wrapper, não sudo livre.
-
-O IP do sandbox é dedicado; os quatro hosts públicos estão atrás de Cloudflare,
-com IP compartilhado — por isso eles só existem na lane web (proxy), nunca na raw.
-
-## Executor de shell (desativado)
-
-O antigo Executor de shell continua no código mas está travado em três camadas,
-por decisão de segurança: `EXECUTOR_ALLOW_COMMANDS` é `False` literal em
-`config.py`, `submit()` não aceita `pipeline`/`executor` e `/api/play` devolve
-403. O guard antigo tem bypasses conhecidos (subshell, `eval`, `xargs`,
-`python3`, `--resolve`, listas de alvo não validadas) — não religue sem trocar o
-enforcement por rede/eafe (namespace + nftables).
-
-## Testes
-
-    .venv/bin/python -m pytest
-
-## Relatórios
-
-Ao fim do pipeline o Orquestrador devolve achados em JSON e o VulnLab grava um
-Markdown por vulnerabilidade em `reports/YYYYMMDD_HHMMSS_<asset>_<severity>.md`,
-com Description, Impact e Attachments. A saída de cada comando vira evidência em
-`reports/attachments/`.
-
-- Painel: `/reports` lista tudo, com download do `.md` ou de um `.zip` com anexos.
-- API: `GET /api/reports` lista; `POST /api/reports` cria manualmente.
+**Victor Sansalone** — [LinkedIn](https://www.linkedin.com/in/victor-sansalone-5137b0140)
