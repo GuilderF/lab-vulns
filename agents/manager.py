@@ -55,7 +55,7 @@ _EXTERNAL_PLAN_SYSTEM = (
     "Inclua no máximo 12 ações. Cada ação será validada e aprovada individualmente por uma pessoa."
 )
 _REVIEW_FILES = (
-    "recon/vulns/review_20261211/PIPELINE_REVIEW.md",
+    "recon/vulns/review_exemplo/PIPELINE_REVIEW.md",
     "SCOPE.md",
     "recon/nuclei/exposures_findings.txt",
     "recon/nuclei/all_findings.txt",
@@ -84,7 +84,7 @@ def _official_scope_context():
                 rows.append(f"- {target.get('type')}: {target.get('value')}")
         overview = data.get("brief", {}).get("targets_overview") or ""
         rule_blocks = [block.strip() for block in re.split(r"\n\s*\n", overview)
-                       if re.search(r"programa-autorizadocloud\.com|not listed|subdomains|out.of.scope|"
+                       if re.search(r"exemplo[.]com|not listed|subdomains|out.of.scope|"
                                     r"services you (?:own|create)|third.party", block, re.I)]
         rows.append("Trechos relevantes do brief oficial:")
         rows.extend(block[:900] for block in rule_blocks[:8])
@@ -140,7 +140,7 @@ def _review_manifest():
 
 def _scope_digest():
     if not _load_bugcrowd_targets():
-        raise RuntimeError("Snapshot oficial programa-autorizado indisponível ou sem hosts explícitos.")
+        raise RuntimeError("Snapshot oficial do programa de bug bounty autorizado indisponível ou sem hosts explícitos.")
     return hashlib.sha256(_OFFICIAL_SCOPE_SNAPSHOT.read_bytes()).hexdigest()
 
 
@@ -859,7 +859,7 @@ class AgentManager:
                     raise RuntimeError("Os arquivos locais mudaram depois da confirmação.")
             self._review_stage(task, current_stage, "running")
             if not _load_bugcrowd_targets():
-                raise RuntimeError("Snapshot oficial programa-autorizado indisponível ou sem hosts explícitos.")
+                raise RuntimeError("Snapshot oficial do programa de bug bounty autorizado indisponível ou sem hosts explícitos.")
             self._review_stage(task, current_stage, "done")
             current_stage = "saved_evidence"
             self._review_stage(task, current_stage, "running")
