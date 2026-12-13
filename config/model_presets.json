@@ -54,7 +54,7 @@
     "programa-autorizado": {
       "_description": "Exemplo fictício para programa de bug bounty autorizado",
       "_target": "alvo de exemplo fictício em laboratório",
-      "_engagement": "programa submission — RCE via JS engine / PDF parser",
+      "_engagement": "programa de bug bounty autorizado (exemplo fictício)",
       "orchestrator": {
         "model": "claude-sonnet-4-6",
         "provider": "anthropic",
