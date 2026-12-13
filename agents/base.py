@@ -38,12 +38,12 @@ _ENV_CONSTRAINTS = (
 _programa_alvo_CONTEXT = (
     "\n\nENGAJAMENTO ATUAL — programa de bug bounty autorizado (exemplo fictício):\n"
     "- Alvo: apenas os ativos listados no escopo autorizado vigente\n"
-    "- Objetivo: encontrar vulnerabilidades 0-day qualificadas para submissao ao programa\n"
-    "- Superficie prioritaria: motor JavaScript embutido, parser PDF, XFA, decompressores de stream\n"
-    "- Classes de bug buscadas: UAF, type confusion, heap overflow, OOB write\n"
-    "- Criterio minimo: bug reproduzivel que leva a RCE ou infodisc critica\n"
-    "- Executor: gera PDFs mutados/payloads JS; use ferramentas: pypdf, pikepdf, radamsa, qpdf\n"
-    "- Auditores: triagem de crashes (slot 1 rapido), root cause (slot 2 contexto longo), variantes PoC (slot 3)\n"
+    "- Objetivo: validar hipóteses apenas dentro do escopo e das regras autorizadas\n"
+    "- Superficie prioritaria: somente a definida no escopo autorizado vigente\n"
+    "- Classes de bug buscadas: apenas as aceitas pelas regras do programa autorizado\n"
+    "- Criterio minimo: evidência reproduzível e impacto demonstrado\n"
+    "- Executor: usa apenas técnicas e ferramentas permitidas pelas regras do programa\n"
+    "- Auditores: triagem, causa raiz e variantes apenas dentro do escopo autorizado (slot 3)\n"
     "- Nunca divulgar publicamente antes da submissao ao programa\n"
 )
 
