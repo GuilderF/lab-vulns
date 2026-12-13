@@ -133,7 +133,7 @@ class ProxyServer(socketserver.ThreadingTCPServer):
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--bind", default="10.200.0.1")
+    parser.add_argument("--bind", default="192.0.2.1")
     parser.add_argument("--port", type=int, default=3128)
     parser.add_argument("--hosts-file", default="/etc/vulnlab/scope_hosts.txt")
     args = parser.parse_args()
