@@ -22,7 +22,7 @@ JOBS_DIR = Path("/var/lib/vulnlab/jobs")
 EVIDENCE_ROOT = PROJECT_ROOT / "data" / "active_evidence"
 RAW_TARGETS_FILE = Path("/etc/vulnlab/raw_targets.txt")
 WRAPPER = "/usr/local/sbin/vulnlab-run"
-PROXY_URL = "http://10.200.0.1:3128"
+PROXY_URL = "http://192.0.2.1:3128"
 
 PORTS_RE = re.compile(r"^[0-9,\-]{1,80}$")
 SLUG_RE = re.compile(r"[^a-z0-9._-]+")
