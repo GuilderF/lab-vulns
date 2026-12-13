@@ -52,8 +52,8 @@
     },
 
     "programa-autorizado": {
-      "_description": "Pesquisa de zero-day no alvo PDF Reader para submissao ao programa",
-      "_target": "alvo PDF Reader (latest, Windows x64)",
+      "_description": "Exemplo fictício para programa de bug bounty autorizado",
+      "_target": "alvo de exemplo fictício em laboratório",
       "_engagement": "programa submission — RCE via JS engine / PDF parser",
       "orchestrator": {
         "model": "claude-sonnet-4-6",
@@ -66,7 +66,7 @@
         "model": "glm-5.3-abliterated",
         "provider": "refuseless",
         "abliterated": true,
-        "notes": "Gera PDFs mutados, payloads JS/XFA, ROP chains, scripts de fuzzing"
+        "notes": "Executa apenas técnicas permitidas pelas regras do programa autorizado"
       },
       "auditors": [
         {
