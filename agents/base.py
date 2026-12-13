@@ -7,7 +7,7 @@ import openai
 
 from config import Config
 
-# Ferramentas confirmadas instaladas em 2026-12-08
+# Ferramentas de exemplo (ajuste ao seu laboratório)
 _TOOLS_INSTALLED = """
 FERRAMENTAS INSTALADAS E DISPONÍVEIS:
   Descoberta de hosts/portas : nmap, masscan
@@ -36,8 +36,8 @@ _ENV_CONSTRAINTS = (
 
 
 _programa_alvo_CONTEXT = (
-    "\n\nENGAJAMENTO ATUAL — programa / alvo PDF Reader:\n"
-    "- Alvo: alvo PDF Reader (versao mais recente, Windows x64)\n"
+    "\n\nENGAJAMENTO ATUAL — programa de bug bounty autorizado (exemplo fictício):\n"
+    "- Alvo: apenas os ativos listados no escopo autorizado vigente\n"
     "- Objetivo: encontrar vulnerabilidades 0-day qualificadas para submissao ao programa\n"
     "- Superficie prioritaria: motor JavaScript embutido, parser PDF, XFA, decompressores de stream\n"
     "- Classes de bug buscadas: UAF, type confusion, heap overflow, OOB write\n"
