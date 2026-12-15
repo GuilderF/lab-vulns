@@ -129,7 +129,11 @@ def load_scope_rules(snapshot_path: Path | str | None = None,
                      manual_path: Path | str | None = None,
                      code: str | None = None) -> ScopeRules:
     """Carrega o escopo do engajamento ativo (ou do `code` informado)."""
-    resolved_code = (code or engagements.active_code()).strip().lower()
+    # Dados locais explícitos de testes dispensam um registro ativo.
+    if snapshot_path is not None and manual_path is not None and code is None:
+        resolved_code = ""
+    else:
+        resolved_code = (code or engagements.active_code()).strip().lower()
     snapshot = Path(snapshot_path) if snapshot_path else engagements.snapshot_path(resolved_code)
     manual = Path(manual_path) if manual_path else engagements.manual_hosts_path(resolved_code)
     if not snapshot.is_file():

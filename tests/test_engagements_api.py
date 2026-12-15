@@ -48,8 +48,8 @@ def test_lists_local_and_egress(client):
     response = client.get("/api/engagements", headers=auth())
     assert response.status_code == 200
     body = response.get_json()
-    assert body["active"]["source_code"] == "programa-autorizado"
-    assert [scope["id"] for scope in body["local"]] == ["programa-autorizado"]
+    assert body["active"] is None
+    assert body["local"] == []
     assert body["egress"]["in_sync"] is False
     assert "egress_setup.sh" in body["egress"]["command"]
 
@@ -73,7 +73,8 @@ def test_activate_without_snapshot_is_blocked(client):
     assert response.status_code == 409
     body = response.get_json()
     assert body["needs_sync"] is True
-    assert engagements.active_code() == "programa-autorizado"
+    with pytest.raises(KeyError):
+        engagements.active_code()
 
 
 def test_activate_requires_confirm(client):

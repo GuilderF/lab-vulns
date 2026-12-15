@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Relatórios arquivados · VulnLab</title>
+<link rel="stylesheet" href="/review-assets/panel.css"><script defer src="/review-assets/reports.js"></script></head>
+<body><header><div class="bar"><a class="brand" href="/"><b>V</b>VulnLab</a><a href="/">Voltar às revisões</a></div></header>
+<main><div class="project"><h1>Relatórios arquivados</h1></div>
+<section class="card">
+<div class="filters"><label>Buscar por título ou ativo<input id="search" type="search"></label>
+<label>Gravidade<select id="severity"><option value="">Todas</option>{% for s in severities %}<option>{{s}}</option>{% endfor %}</select></label></div>
+<p id="count" role="status" class="hint"></p>
+{% for r in reports %}
+<article class="report" data-severity="{{ r.severity }}" data-search="{{ r.title }} {{ r.asset }}">
+<div class="title"><h2>{{ r.title }}</h2><span class="tag">{{r.severity}}</span></div>
+<p class="intro">{{r.date}} · {{r.asset}} · {{r.weakness}}</p>
+<a href="{{ url_for('report_view',filename=r.filename) }}">Ler relatório</a>
+<a href="{{ url_for('report_download',filename=r.filename) }}">Baixar Markdown</a>
+<a href="{{ url_for('report_bundle',filename=r.filename) }}">Baixar ZIP</a>
+{% for attachment in r.attachments %}<a href="{{ url_for('report_attachment',filename=attachment) }}">{{attachment}}</a>{% endfor %}
+</article>
+{% endfor %}</section></main></body></html>

@@ -2,6 +2,8 @@
 
 # LabVulns
 
+O novo painel abre na revisão documental. Veja o [guia de revisão](REVISAO.md) para a demonstração local, a migração dos perfis e os testes.
+
 ![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
 ![Flask](https://img.shields.io/badge/Flask-dashboard-000000?logo=flask&logoColor=white)
 ![Cybersecurity](https://img.shields.io/badge/cybersecurity-lab-00C853)

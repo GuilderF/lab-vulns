@@ -1,11 +1,8 @@
 """VulnLab: painel web para orquestrar agentes de IA no Kali Linux."""
 import hmac
 import io
-import threading
-import time
 import zipfile
 from functools import wraps
-import os
 import re
 
 from flask import (Flask, Response, abort, jsonify, render_template, request,
@@ -16,14 +13,15 @@ from agents import AgentManager
 from agents import engagements as engagement_registry
 from agents import reports
 from agents.active_lane import preview_argv
-from config import Config
+from config import Config, BASE_DIR
+from review.web import install
 from pathlib import Path
 import json
 
 app = Flask(__name__)
 app.config.from_object(Config)
 app.config["MAX_CONTENT_LENGTH"] = 50 * 1024 * 1024
-socketio = SocketIO(app, async_mode="threading", cors_allowed_origins="*")
+socketio = SocketIO(app, async_mode="threading")
 manager = AgentManager(socketio)
 
 
@@ -34,8 +32,8 @@ def _authorized():
     auth = request.authorization
     if not auth or not auth.username or auth.password is None:
         return False
-    user_ok = hmac.compare_digest(str(auth.username), str(Config.DASHBOARD_USER))
-    pass_ok = hmac.compare_digest(str(auth.password), str(Config.DASHBOARD_PASSWORD))
+    user_ok = hmac.compare_digest(str(auth.username).encode(), str(Config.DASHBOARD_USER).encode())
+    pass_ok = hmac.compare_digest(str(auth.password).encode(), str(Config.DASHBOARD_PASSWORD).encode())
     return user_ok and pass_ok
 
 
@@ -59,18 +57,13 @@ def protected(view):
     return wrapper
 
 
-@app.route("/")
-@protected
-def index():
-    scopes = _load_scopes()
-    active = next((s for s in scopes["scopes"] if s["id"] == scopes.get("active")), None)
-    return render_template("index.html", agents=manager.agents.values(), active_scope=active)
+reviews = install(app, _authorized, BASE_DIR, integrated=True)
 
 
 @app.route("/api/state")
 @protected
 def state():
-    return jsonify(manager.snapshot())
+    return jsonify(reviews.overview())
 
 
 def _bugcrowd_code(scope):
@@ -113,57 +106,6 @@ def scope_status():
     except (OSError, KeyError, ValueError, TypeError):
         return jsonify(available=False, source="Bugcrowd Hacker API",
                        engagement_code=_bugcrowd_code(active))
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-        scope = data["scope"]
-        return jsonify(available=True, source="Bugcrowd Hacker API",
-                       checked_at=data.get("checked_at"),
-                       published_at=scope.get("last_updated_at"),
-                       in_scope_count=len(scope["in_scope"]),
-                       out_of_scope_count=len(scope["out_of_scope"]))
-    except (OSError, KeyError, ValueError, TypeError):
-        return jsonify(available=False, source="Bugcrowd Hacker API")
-
-
-@app.route("/api/tasks", methods=["POST"])
-@protected
-def create_task():
-    data = request.get_json(silent=True) or request.form
-    text = (data.get("text") or "").strip()
-    target = (data.get("agent") or "reviewer").strip()
-    if not text:
-        return jsonify(error="Descreva a tarefa."), 400
-    try:
-        return jsonify(manager.submit(text, target)), 201
-    except ValueError as exc:
-        return jsonify(error=str(exc)), 403
-
-
-@app.route("/api/tasks/<int:task_id>/approve", methods=["POST"])
-@protected
-def approve_guided_task(task_id):
-    data = request.get_json(silent=True) or {}
-    if data.get("confirm_local_review") is not True:
-        return jsonify(error="Confirme expressamente a revisão dos arquivos locais."), 400
-    if engagement_registry.active_code() != engagement_registry.DEFAULT_CODE:
-        return jsonify(error="O pipeline documental é específico da programa autorizado (T8 pendente)."), 409
-    try:
-        return jsonify(manager.approve_guided(task_id))
-    except (ValueError, RuntimeError, OSError) as exc:
-        return jsonify(error=str(exc)), 409
-
-
-@app.route("/api/tasks/<int:task_id>/decision", methods=["POST"])
-@protected
-def decide_guided_task(task_id):
-    data = request.get_json(silent=True) or {}
-    note = data.get("note") or ""
-    if not isinstance(note, str):
-        return jsonify(error="Nota inválida."), 400
-    try:
-        return jsonify(manager.decide_guided(task_id, data.get("decision"), note))
-    except ValueError as exc:
-        return jsonify(error=str(exc)), 409
 
 
 @app.route("/api/tasks/<int:task_id>/approve-actions", methods=["POST"])
@@ -218,7 +160,7 @@ def _report_path(filename):
 @app.route("/reports")
 @protected
 def reports_page():
-    return render_template("reports.html", reports=reports.list_reports(),
+    return render_template("review_reports.html", reports=reports.list_reports(),
                            severities=reports.SEVERITIES)
 
 
@@ -290,7 +232,7 @@ def health():
 def on_connect(auth=None):
     if not _authorized():
         return False
-    socketio.emit("snapshot", manager.snapshot(), to=request.sid)
+    socketio.emit("snapshot", reviews.overview(), to=request.sid)
     return None
 
 
@@ -338,23 +280,14 @@ def api_play():
 
 
 # ── SCOPE / ENGAGEMENT MANAGEMENT ───────────────────────────────────────────
-import json as _json_scope
 from datetime import datetime as _dt_scope
 
-_SCOPES_FILE = __import__("pathlib").Path(__file__).parent / "scopes.json"
-
-
 def _load_scopes():
-    if _SCOPES_FILE.exists():
-        try:
-            return _json_scope.loads(_SCOPES_FILE.read_text())
-        except Exception:
-            pass
-    return {"active": "default", "scopes": [{"id": "default", "name": "Geral", "description": "", "created": ""}]}
+    return engagement_registry.load_registry()
 
 
 def _save_scopes(data):
-    _SCOPES_FILE.write_text(_json_scope.dumps(data, indent=2, ensure_ascii=False))
+    engagement_registry.save_registry(data)
 
 
 @app.route("/api/scopes", methods=["GET"])
@@ -414,6 +347,8 @@ def api_scopes_get_active():
 @protected
 def api_scopes_set_active():
     body = request.get_json(silent=True) or {}
+    if not isinstance(body, dict) or body.get("confirm") is not True:
+        return jsonify(error="Confirmação explícita obrigatória."), 400
     scope_id = str(body.get("id", "")).strip()
     data = _load_scopes()
     if not any(s["id"] == scope_id for s in data["scopes"]):
@@ -421,8 +356,7 @@ def api_scopes_set_active():
     failure = _activation_failure(scope_id)
     if failure is not None:
         return failure
-    data["active"] = scope_id
-    _save_scopes(data)
+    engagement_registry.activate(scope_id)
     return jsonify({"ok": True, "active": scope_id, "egress": _egress_state()})
 
 
@@ -439,7 +373,7 @@ def api_scope_sync(scope_id):
     code = _bugcrowd_code(scope)
     if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,79}", code):
         return jsonify(error="Informe o código do programa Bugcrowd antes de sincronizar."), 400
-    if manager.is_running():
+    if manager.is_running() or reviews.busy():
         return jsonify(error="Aguarde as tarefas em andamento antes de atualizar o snapshot."), 409
     try:
         from scope.bugcrowd_snapshot import sync_snapshot
@@ -469,7 +403,9 @@ def api_scopes_delete(scope_id):
         return jsonify({"error": "nao e possivel remover o ultimo engajamento"}), 400
     data["scopes"] = [s for s in data["scopes"] if s["id"] != scope_id]
     if data.get("active") == scope_id:
-        data["active"] = data["scopes"][0]["id"]
+        if manager.is_running() or reviews.busy():
+            return jsonify(error="Aguarde a conclusão da tarefa."), 409
+        data["active"] = None
     _save_scopes(data)
     return jsonify({"ok": True, "active": data["active"]})
 
@@ -506,7 +442,7 @@ def _activation_failure(scope_id):
     if not engagement_registry.snapshot_path(code).is_file():
         return jsonify(error=f"Snapshot ausente para {code}. Sincronize antes de ativar.",
                        code=code, needs_sync=True), 409
-    if manager.is_running():
+    if manager.is_running() or reviews.busy():
         return jsonify(error="Aguarde as tarefas em andamento antes de trocar o engajamento."), 409
     return None
 
@@ -565,108 +501,6 @@ def api_engagements_activate(scope_id):
     return jsonify(ok=True, active=engagement_registry.active_scope(),
                    egress=egress, warning=warning)
 
-
-# ── MODEL PRESETS ────────────────────────────────────────────────────────────
-from pathlib import Path as _Path_presets
-import json as _json_presets
-
-_PRESETS_FILE = _Path_presets(__file__).parent / "presets.json"
-
-_SLOT_NAMES = ["orchestrator", "executor", "auditor1", "auditor2", "auditor3"]
-
-
-def _load_presets():
-    if _PRESETS_FILE.exists():
-        try:
-            return _json_presets.loads(_PRESETS_FILE.read_text())
-        except Exception:
-            pass
-    return {"active": None, "presets": []}
-
-
-def _save_presets(data):
-    _PRESETS_FILE.write_text(_json_presets.dumps(data, indent=2, ensure_ascii=False))
-
-
-def _get_current_models():
-    """
-    Lê configuração ativa de modelos.
-    Tenta: presets ativo → variáveis de ambiente → fallback vazio.
-    """
-    data = _load_presets()
-    active_id = data.get("active")
-    if active_id:
-        preset = next((p for p in data["presets"] if p["id"] == active_id), None)
-        if preset:
-            return preset.get("models", {})
-    # fallback: lê do ambiente
-    models = {}
-    for slot in _SLOT_NAMES:
-        env_key = slot.upper() + "_MODEL"
-        env_api = slot.upper() + "_API"
-        m = os.environ.get(env_key, "")
-        a = os.environ.get(env_api, "refuseless")
-        if m:
-            models[slot] = {"model": m, "api": a}
-    return models
-
-
-@app.route("/api/presets", methods=["GET"])
-@protected
-def api_presets_list():
-    data = _load_presets()
-    return jsonify(data)
-
-
-@app.route("/api/presets/apply", methods=["POST"])
-@protected
-def api_presets_apply():
-    body = request.get_json(silent=True) or {}
-    preset_id = str(body.get("id", "")).strip()
-    data = _load_presets()
-    preset = next((p for p in data["presets"] if p["id"] == preset_id), None)
-    if not preset:
-        return jsonify({"error": "preset not found"}), 404
-    data["active"] = preset_id
-    _save_presets(data)
-    # Propaga para variáveis de ambiente em tempo de execução (sem reiniciar)
-    models = preset.get("models", {})
-    for slot, cfg in models.items():
-        os.environ[slot.upper() + "_MODEL"] = cfg.get("model", "")
-        os.environ[slot.upper() + "_API"]   = cfg.get("api", "refuseless")
-    return jsonify({"ok": True, "active": preset_id, "models": models})
-
-
-@app.route("/api/presets/save", methods=["POST"])
-@protected
-def api_presets_save():
-    body = request.get_json(silent=True) or {}
-    name = str(body.get("name", "")).strip()
-    if not name:
-        return jsonify({"error": "name required"}), 400
-    # Pega modelos enviados no body OU lê o estado atual
-    models = body.get("models") or _get_current_models()
-    if not models:
-        return jsonify({"error": "no model config found"}), 400
-    data = _load_presets()
-    preset_id = re.sub(r"[^a-z0-9_-]", "-", name.lower())[:40]
-    # garante id único
-    existing = {p["id"] for p in data["presets"]}
-    base_id  = preset_id
-    counter  = 2
-    while preset_id in existing:
-        preset_id = base_id + "-" + str(counter)
-        counter  += 1
-    new_preset = {
-        "id":          preset_id,
-        "name":        name,
-        "description": str(body.get("description", "")),
-        "models":      models
-    }
-    data["presets"].append(new_preset)
-    data["active"] = preset_id
-    _save_presets(data)
-    return jsonify({"ok": True, "preset": new_preset, "active": preset_id})
 
 if __name__ == "__main__":
     socketio.run(app, host=Config.HOST, port=Config.PORT, debug=Config.DEBUG,

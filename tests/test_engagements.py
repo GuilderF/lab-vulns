@@ -34,7 +34,7 @@ def test_register_activate_and_resolve(registry):
 
     engagements.activate("bar")
     assert engagements.active_code() == "bar-og"
-    assert str(engagements.snapshot_path()).endswith("bar-og/latest.json")
+    assert engagements.snapshot_path().parts[-2:] == ("bar-og", "latest.json")
 
     with pytest.raises(KeyError):
         engagements.activate("nao-existe")
@@ -75,8 +75,13 @@ def test_list_remote_parses_payload(registry, monkeypatch):
         {"id": "1", "attributes": {"code": "b-og", "name": "B", "state": "in_progress"}},
         {"id": "2", "attributes": {"code": "a-og", "name": "A", "state": "in_progress"}},
     ]}
-    monkeypatch.setattr(engagements.urllib.request, "urlopen",
-                        lambda *a, **k: Response(json.dumps(payload).encode()))
+    from scope import bugcrowd_snapshot
+    class Opener:
+        def open(self, request, **kwargs):
+            response = Response(json.dumps(payload).encode())
+            response.status = 200
+            return response
+    monkeypatch.setattr(bugcrowd_snapshot, "build_opener", lambda *args: Opener())
     rows = engagements.list_remote()
     assert [row["code"] for row in rows] == ["a-og", "b-og"]
 

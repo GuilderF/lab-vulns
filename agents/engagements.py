@@ -6,37 +6,25 @@ plataforma) + snapshots por código.
 """
 from __future__ import annotations
 
-import json
 import os
-import urllib.error
-import urllib.request
 from pathlib import Path
+from review.evidence import read_registry
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 REGISTRY = PROJECT_ROOT / "scopes.json"
 SNAPSHOT_ROOT = PROJECT_ROOT / "scope" / "snapshots" / "bugcrowd"
 ENGAGEMENT_DATA = PROJECT_ROOT / "data" / "engagements"
-API_BASE = os.getenv("BUGCROWD_API_BASE", "https://hacker-api.bugcrowd.com").rstrip("/")
 
 DEFAULT_CODE = "programa-autorizado"
 
 
 def _read_registry() -> dict:
-    if REGISTRY.is_file():
-        try:
-            data = json.loads(REGISTRY.read_text(encoding="utf-8"))
-            if isinstance(data, dict) and isinstance(data.get("scopes"), list):
-                return data
-        except (OSError, ValueError):
-            pass
-    return {"active": "programa-autorizado", "scopes": [{"id": "programa-autorizado", "source_code": DEFAULT_CODE,
-                                           "name": "Programa de bug bounty autorizado (exemplo fictício)",
-                                           "platform": "Bugcrowd"}]}
+    return read_registry(REGISTRY)
 
 
-def _write_registry(data: dict) -> None:
-    REGISTRY.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n",
-                        encoding="utf-8")
+def save_registry(data: dict) -> None:
+    from scope.bugcrowd_snapshot import atomic_json
+    atomic_json(REGISTRY, data)
 
 
 def load_registry() -> dict:
@@ -65,7 +53,10 @@ def active_scope() -> dict:
 
 def active_code() -> str:
     scope = active_scope()
-    return str(scope.get("source_code") or scope.get("id") or DEFAULT_CODE).strip().lower()
+    code = str(scope.get("source_code") or "").strip().lower()
+    if not code:
+        raise ValueError("Engajamento sem código")
+    return code
 
 
 def code_of(scope_id: str) -> str:
@@ -112,14 +103,16 @@ def register(scope_id: str, code: str, name: str = "", platform: str = "Bugcrowd
     data = _read_registry()
     for scope in data["scopes"]:
         if scope.get("id") == scope_id:
+            if data.get("active") == scope_id and scope.get("source_code") != code:
+                raise ValueError("Não altere o código do engajamento ativo.")
             scope.update({"source_code": code, "name": name or scope.get("name") or code,
                           "platform": platform})
-            _write_registry(data)
+            save_registry(data)
             return scope
     scope = {"id": scope_id, "source_code": code, "name": name or code,
              "platform": platform, "created": ""}
     data["scopes"].append(scope)
-    _write_registry(data)
+    save_registry(data)
     return scope
 
 
@@ -128,7 +121,7 @@ def activate(scope_id: str) -> dict:
     if not any(scope.get("id") == scope_id for scope in data["scopes"]):
         raise KeyError(f"engajamento não registrado: {scope_id}")
     data["active"] = scope_id
-    _write_registry(data)
+    save_registry(data)
     return active_scope()
 
 
@@ -137,18 +130,10 @@ def list_remote() -> list[dict]:
     token = (os.getenv("BUGCROWD_HACKER_API_TOKEN") or "").strip()
     if not token.startswith("Token ") or not token[6:].strip():
         raise RuntimeError("BUGCROWD_HACKER_API_TOKEN ausente ou sem prefixo 'Token '")
-    request = urllib.request.Request(
-        API_BASE + "/v1/engagements",
-        headers={"Accept": "application/json", "Authorization": token},
-        method="GET",
-    )
-    try:
-        with urllib.request.urlopen(request, timeout=25) as response:
-            payload = json.loads(response.read())
-    except urllib.error.HTTPError as exc:
-        raise RuntimeError(f"Bugcrowd respondeu HTTP {exc.code}") from None
-    except urllib.error.URLError:
-        raise RuntimeError("não foi possível conectar à Hacker API") from None
+    from scope.bugcrowd_snapshot import NoRedirect, build_opener, fetch_json
+    payload = fetch_json(build_opener(NoRedirect()), "/v1/engagements", token)
+    if not isinstance(payload, dict) or not isinstance(payload.get("data"), list):
+        raise RuntimeError("Lista de engajamentos inválida.")
     result = []
     for item in payload.get("data", []):
         attrs = item.get("attributes") or {}

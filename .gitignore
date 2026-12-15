@@ -41,3 +41,7 @@ scope/*.json
 scope/*.tsv
 scope/*scope*.txt
 *.log
+
+# Estado privado do painel documental
+data/reviews/
+/scopes.json

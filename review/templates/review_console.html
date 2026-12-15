@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Revisões · VulnLab</title>
+<link rel="stylesheet" href="/review-assets/panel.css">
+<script defer src="/review-assets/panel.js"></script></head>
+<body data-demo="{{ 'yes' if demo_only else 'no' }}">
+<a class="skip" href="#content">Ir para o conteúdo</a>
+<header><div class="bar"><a class="brand" href="/"><b>V</b>VulnLab</a>
+<nav aria-label="Principal" id="navigation">
+<button data-view="reviews" aria-current="page">Revisões</button>
+<button data-view="reports">Relatórios</button>
+<button data-view="settings">Configurações</button></nav>
+<span class="connection" role="status" id="connection">Conectando</span>
+<button id="theme" title="Alternar tema" aria-label="Ativar tema escuro" class="icon">
+<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M21 13a9 9 0 0 1-10-10 9 9 0 1 0 10 10Z"/></svg></button>
+</div></header>
+<main id="content">
+<noscript>Ative o JavaScript para acompanhar e confirmar revisões.</noscript>
+<div class="project"><span>Engajamento</span><strong id="project">Consultando registro…</strong>
+<span id="scope" class="tag">Aguardando</span><button class="link" id="pending" hidden></button></div>
+<div id="notice" role="alert" hidden></div><div role="status" id="feedback" hidden></div>
+<section id="reviews" class="workspace">
+<aside class="card"><h2>Suas revisões</h2><button id="new" class="create" aria-current="true">＋ &nbsp; Nova revisão</button>
+<div id="history"></div><button class="link more" id="all" hidden>Exibir mais revisões</button></aside>
+<div id="work">
+<article class="card" id="composer">
+<div class="title"><h1 tabindex="-1">Nova revisão</h1><span>Etapa 1 de 3</span></div>
+<form id="create">
+<label for="mode">Tipo de revisão</label>
+<select id="mode">
+<option value="guided_review">Revisão guiada</option>
+<option value="reviewer">Revisor individual</option>
+<option value="auditor2_shadow">Auditoria documental</option>
+<option value="conditional">Revisão condicional</option>
+</select>
+<p class="hint" id="modeHint"></p>
+<label for="objective">O que você quer conferir?</label>
+<textarea rows="3" id="objective" maxlength="3000" required placeholder="Ex. Confira se as conclusões têm apoio nos documentos."></textarea>
+<div class="detail"><b>Perfil de IA</b><span id="profile">Carregando…</span><button id="showModels" class="link" type="button">Ver modelos</button></div>
+<div class="check"><input id="demo" type="checkbox" {% if demo_only %}checked disabled{% endif %}><label for="demo">Usar dados fictícios</label></div>
+<div class="check" id="reading"><input id="local" type="checkbox"><label for="local">Autorizo a leitura local dos documentos.</label></div>
+<div class="foot"><p id="consent">Nenhum dado foi enviado. Confira os arquivos e os destinos antes de autorizar.</p>
+<button class="primary" id="start" disabled>Conferir dados e destinos <span aria-hidden="true">→</span></button></div>
+</form></article>
+<article class="card" id="detail" hidden></article>
+</div></section>
+<section id="reports" class="card" hidden>
+<div class="title"><h1 tabindex="-1">Pareceres</h1>{% if integrated %}<a href="/reports">Relatórios arquivados →</a>{% endif %}</div>
+<p class="intro">Revisões disponíveis para consulta e exportação. A decisão de preparar um relatório não o envia a terceiros.</p>
+<div class="filters"><label>Buscar por número ou tipo<input id="search" type="search" placeholder="Ex. #8 ou guiada"></label>
+<label>Situação<select id="filter"><option value="">Todas as situações</option><option value="done">Decisão registrada</option><option value="awaiting_decision">Aguardando decisão</option><option value="simulated">Demonstração</option></select></label></div>
+<details id="compare"><summary>Comparar os fluxos de revisão</summary>
+<p class="hint">Somente tarefas reais. O tempo p95 inclui a fila e exclui a decisão humana. A citação literal não garante que a interpretação esteja correta.</p>
+<div id="comparison" role="status"></div></details>
+<div id="reportList"></div></section>
+<section id="settings" class="card" hidden>
+<div class="title"><h1 tabindex="-1">Configurações</h1></div>
+<h2>Engajamento e documentos</h2>
+<p id="sourceInfo" class="intro"></p>
+<h2>Perfis de IA</h2>
+<p class="intro">Salvar cria uma nova versão. Aplicar altera somente as próximas revisões. Modelos e chaves reais não são usados na demonstração.</p>
+<form id="profiles">
+<div class="filters"><label>Perfil salvo<select id="profilesList"></select></label><button type="button" class="primary" id="apply">Aplicar perfil</button></div>
+<div id="roles"></div>
+<div class="filters"><label>Nome do novo perfil<input type="text" id="name" maxlength="60" required></label><button id="save">Salvar novo perfil</button></div></form>
+<p class="hint">Os destinos e as credenciais são configurados no servidor. Não cole chaves nos campos de modelo.</p>
+</section>
+</main>
+<dialog id="models" aria-labelledby="modalTitle"><h2 id="modalTitle">Modelos do perfil ativo</h2><div id="modelList"></div><form method="dialog"><button class="primary">Fechar</button></form></dialog>
+</body></html>
