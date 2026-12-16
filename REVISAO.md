@@ -14,9 +14,19 @@ python -m venv .venv
 
 A demonstração cria um banco temporário e responde com exemplos fixos. Não precisa de credenciais de IA. Os exemplos são ilustrativos e não constituem uma avaliação do texto digitado. Os perfis salvos durante essa sessão são temporários. A ativação de provedores fica bloqueada.
 
-1. Em **Nova revisão**, descreva o objetivo. Em **Conferir dados e destinos**, abra os textos dos documentos.
+1. Na **Visão geral**, escolha **Nova revisão** e descreva o objetivo. Em **Conferir dados e destinos**, abra os textos dos documentos.
 2. Execute a demonstração. Confira as citações, a cobertura e as métricas. O resultado fica marcado como fictício e não aceita decisão real.
-3. Reabra uma revisão pelo histórico ou baixe uma cópia em texto. A página de relatórios também permite filtrar as últimas cem revisões.
+3. Reabra uma revisão pelo histórico ou baixe uma cópia em texto. O histórico e os relatórios têm paginação independente. O atalho Ctrl+K ou ⌘K abre a busca por número, projeto e tipo.
+
+## O que mudou no painel 2.0
+
+- **Visão geral** reúne registros de todos os projetos, inclusive demonstrações e diagnósticos. Clique nos indicadores para abrir a lista correspondente. A contagem de pendências considera todo o banco. As seis atividades mais recentes aparecem na abertura. O gráfico semanal usa UTC e a lista mostra a data local do navegador.
+- **Histórico** permite filtrar por situação, projeto e tipo. A pesquisa por número é exata. Os filtros e a pesquisa ficam no armazenamento da aba durante a sessão. Evite inserir dados sensíveis na busca. Em **Relatórios** aparecem apenas pareceres com resultado. Os registros de diagnóstico ficam no histórico.
+- **Revisões** separa a classificação do modelo, a conferência local da citação e a decisão humana. Uma citação localizada pode estar fora de contexto. No modo condicional, só se dispensa a segunda leitura se todos os documentos estiverem completos e citados e todas as afirmações forem transcrições literais sustentadas de linhas inteiras com ao menos 12 caracteres. Paráfrases e citações parciais ficam inconclusivas na verificação local e exigem a segunda leitura. O programa não determina automaticamente a verdade de uma interpretação.
+- Os dois pareceres são independentes. A comparação usa enunciados iguais após normalizar espaços. Ela registra desacordos explícitos, coincidências de classificação e textos sem par. Uma coincidência entre modelos não constitui confirmação humana. **Preparar relatório manual** exige pelo menos uma citação localizada e sua confirmação de que as conclusões escolhidas têm apoio no contexto. Nenhum relatório é enviado.
+- A **Linha do tempo** registra prévia, autorização, fila, etapas, tentativas, interrupções e decisão. O registro não grava outra cópia dos textos e não é uma trilha inviolável. O painel usa eventos SSE autenticados para avisar sobre mudanças e volta a consultar a API se o canal ficar indisponível. O servidor deve aceitar conexões simultâneas. Desative o armazenamento intermediário de respostas para a rota de eventos caso use um proxy.
+- A **Central de IA** agrupa chamadas reais por mês UTC, projeto, provedor e modelo informado na resposta. Na ausência dessa identificação, mostra o modelo solicitado. Os tokens, custos e tempos referem-se às etapas registradas. Os totais indicam cobranças desconhecidas. **Comparar revisões equivalentes** agrupa as mesmas fontes, versões de documentos, objetivo filtrado e versão das instruções, exigindo pelo menos dois modos ou perfis. Os resultados são observacionais e não acionam modelos.
+- Em **Teste de conexão**, selecione um papel do perfil ativo e confira a prévia. O teste usa dois textos fictícios fixos. O servidor lê o vínculo do projeto para contabilização, sem abrir a pasta de evidências. Só a confirmação da prévia permite a chamada real à IA. Pode haver cobrança. O teste verifica o transporte e o formato básico da resposta. Não mede qualidade. Ele é desativado no modo de demonstração.
 
 ## Uso com documentação própria
 
@@ -40,13 +50,40 @@ O teto é de 2 mil tokens de saída por chamada e até duas tentativas por etapa
 
 REVIEW_PRICES_JSON é um mapa opcional de provedor/modelo retornado para os campos numéricos input e output, em USD por milhão de tokens. As estimativas não incluem cobranças especiais ou impostos. O controle por quantidade de chamadas e tokens não garante um teto monetário. Para comparar as opções guiada e condicional, use os mesmos documentos e revise as interpretações manualmente. Não conclua economia com base no modo de demonstração.
 
+### Limites por projeto
+
+Na **Central de IA**, edite o orçamento do projeto ativo. São permitidas de uma a seis chamadas por revisão, contando repetições. O padrão é seis. Os limites opcionais em USD por revisão e por mês do projeto vêm em branco. Valor em branco desativa o respectivo limite. A política mais restritiva entre a prévia e a configuração atual prevalece antes de cada tentativa. O painel interrompe a tarefa se faltar orçamento para uma etapa necessária. Um resultado parcial não produz uma decisão final.
+
+Para usar limites financeiros, preencha `REVIEW_PRICES_JSON` com os preços dos identificadores solicitados e dos que o provedor retorna. Um exemplo com preços fictícios é `{"custom/exemplo":{"input":1.0,"output":2.0}}`. Antes da chamada o painel estima a entrada pelos bytes do JSON mais uma margem de 256 e reserva o máximo de saída. Quando o provedor responde, o cálculo usa os tokens informados. Sem tarifa conhecida ou com consumo anterior desconhecido no período limitado, a próxima chamada é bloqueada. Conferir o extrato do provedor é indispensável. Mudanças de modelo, cobrança de cache, tarifas especiais e imprecisões na estimativa podem alterar o valor final. Para um teto de cobrança, configure também os controles do provedor.
+
+O agrupamento mensal atribui a etapa ao mês UTC da última tentativa. Uma interrupção pode deixar consumo desconhecido. O painel não repete automaticamente uma chamada após reiniciar.
+
 ## Integração e compatibilidade
 
-O patch foi preparado sobre o commit 807bd85eeb3ee82dfd599a7529e6d73a09966b9a. Preserve uma cópia dos dados antes de migrar. A integração substitui a tela inicial, os contratos de tarefas documentais e presets. A nova tela é exclusiva para documentos. Não contém controles de operação externa. Os arquivos de perfis e tarefas anteriores permanecem no disco e não são importados. Os relatórios Markdown arquivados continuam acessíveis pelo aplicativo integrado. O novo histórico inclui apenas revisões criadas por este módulo.
+A atualização 2.0 parte da branch melhoria-revisao-documental no commit 8b9c2916990440f602220f8a66484b0c97720274. Pare o painel e guarde uma cópia do banco antes da primeira execução. A migração cria índices, limites, consumo e eventos no mesmo SQLite. Revisões anteriores recebem um evento de importação, sem recriar a sequência histórica. As prévias antigas devem ser canceladas e refeitas porque a versão das regras mudou. O histórico e os perfis do painel documental são preservados. O sistema não importa os arquivos da interface anterior à versão documental.
 
-Para clientes da API, consulte primeiro GET /api/reviews/overview e GET /api/presets. POST /api/tasks recebe JSON com agent, text, demo, version, snapshot e confirm_local_review, além do cabeçalho Idempotency-Key. O retorno aponta para GET /api/tasks/<id>. A aprovação exige o approval_id da prévia e confirm_send ou confirm_demo. A rota cancel encerra uma prévia. A rota decision aceita uma decisão humana após um parecer real. O cliente atualiza o estado por consultas autenticadas e reduz a frequência quando a janela está oculta.
+Para aplicar o patch incremental em uma cópia limpa dessa branch, confira com `git apply --check LabVulns-2.0.patch` e use `git apply LabVulns-2.0.patch`. Uma reversão de código com `git apply -R` não desfaz a migração de dados. Para retornar à versão anterior, pare o painel, guarde os dados novos separadamente e restaure a cópia do banco compatível.
 
-Em uma cópia limpa do projeto, confira o patch com `git apply --check LabVulns-revisao.patch`. Para integrar, use `git apply LabVulns-revisao.patch`. Para reverter em uma cópia sem outras mudanças, confira `git apply -R --check LabVulns-revisao.patch` antes de `git apply -R LabVulns-revisao.patch`. O banco local e os documentos ficam fora do patch.
+### API do painel
+
+Todos os caminhos usam autenticação. Escritas exigem JSON da mesma origem.
+
+| Método e rota | Comportamento |
+|---|---|
+| GET /api/reviews/overview | Resumo global, atividade recente, contadores, perfil, projetos, consumo e cursor. O campo tasks contém até 100 registros ou seis com compact=1 |
+| GET /api/reviews/history | Filtros page, size de 1 a 100, q, status, project e target. O grupo pending inclui confirmações e decisões. O grupo reports filtra pareceres |
+| GET /api/reviews/events | Fluxo text/event-stream. Use after ou Last-Event-ID. O evento change entrega apenas o último cursor numérico. Consulte o resumo após uma alteração |
+| GET /api/reviews/usage | Aceita project e month no formato AAAA-MM. A resposta informa custos parciais e tentativas |
+| POST /api/reviews/limits | Exige project, snapshot, calls, review_usd e month_usd. Use null para cada teto financeiro desativado |
+| GET /api/reviews/comparison | Use matched=1 para comparar somente grupos equivalentes |
+| GET /api/presets | Lista perfis e versão ativa |
+| POST /api/tasks | Cria a prévia com cabeçalho Idempotency-Key e campos agent, text, demo, version, snapshot e confirm_local_review. O modo diagnostic exige test_role e confirm_test, ignora text e usa dados fictícios |
+| GET /api/tasks/&lt;id&gt; | Detalhes e eventos da revisão |
+| POST /api/tasks/&lt;id&gt;/approve | Exige approval_id da prévia e confirm_send ou confirm_demo |
+| POST /api/tasks/&lt;id&gt;/cancel | Cancela uma prévia |
+| POST /api/tasks/&lt;id&gt;/decision | Recebe decision, note opcional e confirm_evidence obrigatório para reportar |
+
+O campo verified indica exclusivamente localização literal. model_status preserva a classificação sugerida pela IA. support indica literal, review ou missing. status fica inconclusiva quando não há transcrição integral. A decisão humana e evidence_confirmed são registradas à parte.
 
 ## Testes sem dados reais
 

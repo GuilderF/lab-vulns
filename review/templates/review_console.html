@@ -1,25 +1,76 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Revisões · VulnLab</title>
+<title>Visão geral · VulnLab</title>
 <link rel="stylesheet" href="/review-assets/panel.css">
-<script defer src="/review-assets/panel.js"></script></head>
-<body data-demo="{{ 'yes' if demo_only else 'no' }}">
+<link rel="stylesheet" href="/review-assets/workspace.css">
+<script defer src="/review-assets/panel.js"></script>
+<script defer src="/review-assets/workspace.js"></script></head>
+<body class="console" data-demo="{{ 'yes' if demo_only else 'no' }}">
 <a class="skip" href="#content">Ir para o conteúdo</a>
-<header><div class="bar"><a class="brand" href="/"><b>V</b>VulnLab</a>
+{% macro icon(path) -%}
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ path }}"/></svg>
+{%- endmacro %}
+<aside id="rail" aria-label="Menu lateral">
+<a class="brand" href="/" aria-label="VulnLab"><b>V</b><span>VulnLab</span></a>
 <nav aria-label="Principal" id="navigation">
-<button data-view="reviews" aria-current="page">Revisões</button>
-<button data-view="reports">Relatórios</button>
-<button data-view="settings">Configurações</button></nav>
+{% for key, title, path in [
+  ('dashboard','Visão geral','M3 3h7v8H3z M14 3h7v5h-7z M3 15h7v6H3z M14 12h7v9h-7z'),
+  ('reviews','Revisões','M14 2H5v20h14V7z M14 2v5h5 M8 12h8 M8 16h5'),
+  ('archive','Histórico','M3 11a9 9 0 1 1 2 7 M3 4v7h6 M12 7v5l3 2'),
+  ('reports','Relatórios','M3 3v18h18 M8 16v-5 M13 16V5 M18 16V9'),
+  ('intelligence','Central de IA','M5 5h14v14H5z M9 9h6v6H9z M9 2v3 M15 2v3 M9 19v3 M15 19v3 M2 9h3 M2 15h3 M19 9h3 M19 15h3'),
+  ('settings','Configurações','M3 6h6 M13 6h8 M3 18h8 M15 18h6 M3 12h2 M9 12h12 M9 4h4v4H9z M5 10h4v4H5z M11 16h4v4h-4z')
+] %}
+<button data-view="{{key}}" title="{{title}}" aria-label="{{title}}" {% if loop.first %}aria-current="page"{% endif %}>{{icon(path)}}<span>{{title}}</span></button>
+{% endfor %}
+</nav>
+<div class="rail-end"><button type="button" id="collapse" aria-label="Recolher menu" title="Recolher menu">{{icon('M3 4h18v16H3z M9 4v16 M16 9l-3 3 3 3')}}<span>Recolher menu</span></button></div>
+</aside>
+<button id="scrim" type="button" aria-label="Fechar menu" hidden></button>
+<header><div class="bar">
+<button id="menu" class="icon" aria-label="Abrir menu" aria-controls="rail" aria-expanded="false">{{icon('M3 6h18 M3 12h18 M3 18h18')}}</button>
+<a class="brand compact" href="/">VulnLab</a>
+<div class="project"><span>Projeto</span><strong id="project">Consultando registro…</strong>
+<span id="scope" class="tag">Aguardando</span></div>
+<button class="link" id="pending" hidden></button>
 <span class="connection" role="status" id="connection">Conectando</span>
-<button id="theme" title="Alternar tema" aria-label="Ativar tema escuro" class="icon">
-<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M21 13a9 9 0 0 1-10-10 9 9 0 1 0 10 10Z"/></svg></button>
+<button id="theme" title="Alternar tema" aria-label="Ativar tema escuro" class="icon">{{icon('M21 13a9 9 0 0 1-10-10 9 9 0 1 0 10 10Z')}}</button>
 </div></header>
 <main id="content">
 <noscript>Ative o JavaScript para acompanhar e confirmar revisões.</noscript>
-<div class="project"><span>Engajamento</span><strong id="project">Consultando registro…</strong>
-<span id="scope" class="tag">Aguardando</span><button class="link" id="pending" hidden></button></div>
 <div id="notice" role="alert" hidden></div><div role="status" id="feedback" hidden></div>
-<section id="reviews" class="workspace">
+<section id="dashboard">
+<div class="title headline"><div><h1 tabindex="-1">Visão geral</h1><p class="hint">Todos os projetos, incluindo demonstrações e testes de conexão.</p></div>
+<button id="begin" class="primary">{{icon('M12 5v14 M5 12h14')}}Nova revisão</button></div>
+<div class="stats">
+{% for key, label, hint, path in [
+ ('total','Revisões','Todo o histórico','M6 3h12v18H6z M9 8h6 M9 12h6 M9 16h4'),
+ ('waiting','Pendências','Confirmação ou decisão','M12 7v5l4 2 M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0'),
+ ('activeCount','Em andamento','Na fila ou em revisão','M2 12h5l3-8 4 16 3-8h5'),
+ ('cost','Custo no mês','Estimativa em USD','M12 2v20 M17 6H10a4 4 0 0 0 0 8h4a3 3 0 1 1 0 6H6')
+] %}
+<button class="stat card" id="go-{{key}}"><span>{{icon(path)}}{{label}}</span><strong id="{{key}}">—</strong><small id="hint-{{key}}">{{hint}}</small></button>
+{% endfor %}
+</div>
+<div class="board">
+<article class="card activity"><div class="title"><h2>Atividade recente</h2><button id="seeHistory" class="link">Histórico →</button></div>
+<div id="activity"></div></article>
+<div class="side-stack"><article class="card"><div class="title"><h2>Últimos 7 dias</h2><span id="weekTotal" class="tag"></span></div>
+<p class="hint">Novas revisões por dia · UTC</p><div id="chart"></div></article>
+<article class="card current"><span class="hint">Perfil de IA ativo</span><h2 id="activeProfile">Carregando…</h2><p id="profileInfo" class="hint"></p>
+<button class="link" id="seeAI">Ver consumo e limites →</button></article></div></div>
+</section>
+<section id="archive" class="card" hidden>
+<div class="title"><h1 tabindex="-1">Histórico</h1><button class="link" id="clearFilters">Limpar filtros</button></div>
+<div class="filters">
+<label>Buscar revisão<input id="historyQuery" maxlength="100" type="search" placeholder="Número, tipo ou projeto"></label>
+<label>Situação<select id="historyState"><option value="">Todas</option><option value="pending">Pendências</option><option value="active">Em andamento</option></select></label>
+<label>Projeto<select id="historyProject"><option value="">Todos</option></select></label>
+<label>Tipo<select id="historyType"><option value="">Todos</option></select></label>
+</div>
+<div id="archiveList"></div><div id="archivePager" class="row"></div>
+</section>
+<section id="reviews" class="workspace" hidden>
 <aside class="card"><h2>Suas revisões</h2><button id="new" class="create" aria-current="true">＋ &nbsp; Nova revisão</button>
 <div id="history"></div><button class="link more" id="all" hidden>Exibir mais revisões</button></aside>
 <div id="work">
@@ -50,9 +101,34 @@
 <div class="filters"><label>Buscar por número ou tipo<input id="search" type="search" placeholder="Ex. #8 ou guiada"></label>
 <label>Situação<select id="filter"><option value="">Todas as situações</option><option value="done">Decisão registrada</option><option value="awaiting_decision">Aguardando decisão</option><option value="simulated">Demonstração</option></select></label></div>
 <details id="compare"><summary>Comparar os fluxos de revisão</summary>
+<div class="check"><input id="matched" type="checkbox" checked><label for="matched">Comparar somente perfis ou modos diferentes com o mesmo objetivo, documentos, escopo e instruções</label></div>
 <p class="hint">Somente tarefas reais. O tempo p95 inclui a fila e exclui a decisão humana. A citação literal não garante que a interpretação esteja correta.</p>
 <div id="comparison" role="status"></div></details>
-<div id="reportList"></div></section>
+<div id="reportList"></div><div id="reportsPager" class="row"></div></section>
+<section id="intelligence" hidden>
+<div class="title headline"><div><h1 tabindex="-1">Central de IA</h1><p class="hint">Somente chamadas reais. Os períodos seguem o calendário UTC.</p></div>
+<button type="button" id="chooseProfile">Gerenciar perfis →</button></div>
+<article class="card"><h2>Consumo por modelo</h2>
+<div class="filters"><label>Projeto<select id="usageProject"><option value="">Todos</option></select></label>
+<label>Mês<input id="usageMonth" type="month" required></label></div>
+<div id="usageTotals" class="box soft" role="status"></div>
+<div id="usageCards"></div>
+<p class="hint">Citações localizadas medem correspondência textual. Avalie a interpretação separadamente. Os tempos incluem as tentativas de cada etapa.</p>
+<button type="button" class="link" id="seeComparison">Comparar revisões equivalentes →</button>
+</article>
+{% if not demo_only %}
+<article class="card"><h2>Teste de conexão</h2>
+<p class="intro">Teste um modelo do perfil ativo com dois documentos fictícios. A chamada é real, pode gerar cobrança e exige autorização na próxima tela. Nenhum documento do projeto será lido.</p>
+<div class="filters"><label>Modelo do perfil ativo<select id="testRole"></select></label><button id="testConnection" type="button" data-confirm disabled>Conferir teste</button></div></article>
+{% endif %}
+<article class="card" id="limitCard"><h2>Orçamento do projeto ativo</h2><p class="intro" id="limitInfo"></p>
+<form id="limits">
+<div class="filters"><label>Chamadas por revisão<input id="callCap" type="number" min="1" max="6" step="1" required></label>
+<label>USD por revisão<input id="reviewCap" type="number" step="0.0001" min="0.0001" max="1000000" placeholder="Sem limite"></label>
+<label>USD por mês<input id="monthCap" type="number" step="0.0001" min="0.0001" max="1000000" placeholder="Sem limite"></label></div>
+<p class="hint">Cada tentativa conta. Um limite em USD exige preços e consumo disponíveis. A estimativa pode diferir da fatura. Campos de USD em branco desativam esses limites.</p>
+<div class="actions"><button class="primary" id="saveLimits" disabled>Salvar limites</button></div></form></article>
+</section>
 <section id="settings" class="card" hidden>
 <div class="title"><h1 tabindex="-1">Configurações</h1></div>
 <h2>Engajamento e documentos</h2>

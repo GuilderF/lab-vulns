@@ -6,9 +6,10 @@ import secrets
 import sqlite3
 from pathlib import Path
 
-from flask import Blueprint, Flask, g, jsonify, render_template, request
+from flask import Blueprint, Flask, Response, g, jsonify, render_template, request
 
 from .domain import Problem
+from . import tracking
 from .service import Reviews
 
 
@@ -61,11 +62,35 @@ def install(app, authorized, root, *, service=None, demo_only=False, integrated=
 
     @bp.get("/api/reviews/overview")
     def overview():
-        return jsonify(service.overview())
+        return jsonify(service.overview(dashboard=True, compact=request.args.get("compact")=="1"))
+
+    @bp.get("/api/reviews/history")
+    def history():
+        with service.store.session() as db:
+            return jsonify(tracking.listing(db, request.args))
+
+    @bp.get("/api/reviews/usage")
+    def usage():
+        with service.store.session() as db:
+            return jsonify(tracking.usage(db, request.args.get("project", ""), request.args.get("month")))
+
+    @bp.post("/api/reviews/limits")
+    def limits():
+        if demo_only:
+            raise Problem("A demonstração não altera limites reais.", "demo_only", 403)
+        return jsonify(service.policy(request.get_json()))
+
+    @bp.get("/api/reviews/events")
+    def events():
+        raw = request.headers.get("Last-Event-ID") or request.args.get("after", "0")
+        if not raw.isascii() or not raw.isdecimal() or len(raw) > 19:
+            raise Problem("Cursor de eventos inválido.")
+        return Response(service.store.changes(int(raw)), mimetype="text/event-stream",
+                        headers={"X-Accel-Buffering": "no"})
 
     @bp.get("/api/reviews/comparison")
     def comparison():
-        return jsonify(service.comparison())
+        return jsonify(service.comparison(matched=request.args.get("matched")=="1"))
 
     @bp.get("/api/presets")
     def profiles():

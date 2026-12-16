@@ -11,14 +11,14 @@ ROLES = {"reviewer": "Revisor", "auditor2_shadow": "Auditor independente",
          "consolidator": "Consolidador"}
 MODES = {"guided_review": tuple(ROLES), "review_pipeline": tuple(ROLES),
          "reviewer": ("reviewer",), "auditor2_shadow": ("auditor2_shadow",),
-         "conditional": tuple(ROLES)[:2]}
+         "conditional": tuple(ROLES)[:2], "diagnostic": tuple(ROLES)}
 DEFAULTS = {"reviewer": ("anthropic", "claude-opus-5"),
             "auditor2_shadow": ("refuseless", "minimax-m3.1-flash"),
             "consolidator": ("anthropic", "claude-sonnet-4-6")}
 PROVIDERS = ("anthropic", "custom", "muse", "refuseless")
 DECISIONS = {"arquivar": "Arquivar", "reportar": "Preparar relatório manual",
              "evidencia_insuficiente": "Evidência insuficiente"}
-TERMINAL = {"error", "simulated", "done", "cancelled"}
+TERMINAL = {"error", "simulated", "done", "cancelled", "checked"}
 
 
 class Problem(Exception):
@@ -125,8 +125,39 @@ def validate_claims(value, docs):
         valid = (type(first) is int and type(last) is int and 1 <= first <= last <= len(lines)
                  and bool(quote.strip()) and "[removido]" not in quote
                  and quote in "\n".join(lines[first - 1:last]))
-        result.append({"claim": claim, "status": row["status"] if valid else "inconclusiva",
+        # Uma citação parcial pode inverter o sentido (por exemplo, omitir um "não").
+        # Só uma transcrição integral dispensa a segunda leitura no modo condicional.
+        passage = "\n".join(lines[first - 1:last]).strip() if valid else ""
+        exact = valid and len(passage) >= 12 and passage == quote.strip() == claim
+        result.append({"claim": claim, "model_status": row["status"],
+                       "status": row["status"] if exact else "inconclusiva",
+                       "support": "literal" if exact else "review" if valid else "missing",
                        "doc": doc if valid else "", "quote": clean(quote) if valid else "",
                        "start": first if valid else None, "end": last if valid else None,
                        "verified": valid, "gap": "" if valid else "Sem citação literal verificável."})
     return result
+
+
+def needs_audit(task):
+    claims = task["results"]["reviewer"]
+    return (any(c["status"] != "sustentada" or c.get("support") != "literal" for c in claims)
+            or any(d["state"] != "incluído" for d in task["manifest"])
+            or set(task["documents"]) != {c["doc"] for c in claims})
+
+
+def compare_opinions(results):
+    """Compara enunciados iguais. Não infere equivalência entre paráfrases."""
+    reviewer, auditor = (results.get(role, []) for role in ("reviewer", "auditor2_shadow"))
+    if not reviewer or not auditor:
+        return None
+    def by_text(rows):
+        groups = {}
+        for item in rows:
+            stance = item.get("model_status", item["status"]) if item["verified"] else "inconclusiva"
+            groups.setdefault(" ".join(item["claim"].split()), set()).add(stance)
+        return groups
+    a, b = by_text(reviewer), by_text(auditor)
+    common = a.keys() & b.keys()
+    conflict = sorted(k for k in common if len(a[k] | b[k]) > 1)
+    return dict(divergences=conflict, unmatched=len(a.keys() ^ b.keys()),
+                corroborated=sum(a[k] == b[k] == {"sustentada"} for k in common))

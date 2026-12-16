@@ -15,12 +15,13 @@ for key in ["REVIEWER", "AUDITOR2_SHADOW", "CONSOLIDATOR"]:
     os.environ[f"AGENT_{key}_MODEL"] = "modelo-inicial"
 os.environ["CUSTOM_API_KEY"] = "ficticia"
 os.environ["CUSTOM_BASE_URL"] = "https://mock.invalid/v1"
+os.environ["REVIEW_PRICES_JSON"] = '{"custom/modelo-confirmado":{"input":1,"output":2}}'
 
 
 def fake(*args):
     data = {"claims": [{"doc":"D01", "start":1, "end":1, "claim":"Entrega documentada.",
                          "quote":"Entrega em dezembro.", "status":"sustentada"}]}
-    return 200, None, {"model":"modelo-confirmado", "choices":[
+    return 200, None, {"model":"modelo-confirmado", "usage":{"prompt_tokens":580,"completion_tokens":210}, "choices":[
         {"message":{"content":json.dumps(data)}, "finish_reason":"stop"}]}
 
 
@@ -42,5 +43,12 @@ with tempfile.TemporaryDirectory() as tmp:
             d = json.loads(line)
             r = client.open(d["path"], method=d["method"], data=d["body"],
                             headers=d["headers"], auth=("demo","tests"), base_url="http://127.0.0.1:51374")
-            print(json.dumps(dict(status=r.status_code,body=base64.b64encode(r.data).decode(),
+            if r.mimetype == "text/event-stream":
+                # Um evento real em resposta finita para o EventSource do navegador.
+                chunks = iter(r.response)
+                body = next(chunks) + next(chunks)
+                r.close()
+            else:
+                body = r.data
+            print(json.dumps(dict(status=r.status_code,body=base64.b64encode(body).decode(),
                                   headers=dict(r.headers))),flush=True)

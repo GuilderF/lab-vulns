@@ -178,7 +178,8 @@ def test_citation_and_coverage(lab):
 
 def test_conditional_route(lab):
     t=approve(lab,create(lab, agent="conditional").get_json()).get_json()
-    assert len(t["metrics"])==1 and t["status"]=="awaiting_decision"
+    assert len(t["metrics"])==2 and t["status"]=="awaiting_decision"
+    assert t["results"]["reviewer"][0]["support"]=="review"
 
 
 def test_anthropic_and_refusal(lab,monkeypatch):
@@ -202,6 +203,216 @@ def test_comparison_excludes_demos_and_separates_modes(lab):
     for name in ("guided_review","conditional"):
         approve(lab,create(lab,name,agent=name).get_json())
     rows=get(lab,"/api/reviews/comparison")
-    assert {r["target"]:r["attempts"] for r in rows}=={"guided_review":3,"conditional":1}
+    assert {r["target"]:r["attempts"] for r in rows}=={"guided_review":3,"conditional":2}
     assert all(r["verified"]==r["claims"] and r["p95"]>=0 for r in rows)
     assert "Entrega" not in json.dumps(rows)
+
+
+
+def policy(c, calls=6, review=None, month=None, **extra):
+    src = get(c, "/api/reviews/overview")["source"]
+    return c.post("/api/reviews/limits", auth=AUTH, json={
+        "project":src["code"], "snapshot":src["snapshot"], "calls":calls,
+        "review_usd":review, "month_usd":month, **extra})
+
+
+@pytest.mark.parametrize("quote", ["30","O prazo passou de 30 para 60 dias."])
+def test_quote_does_not_prove_meaning(lab,quote):
+    (lab.directory/"privado.txt").write_text("O prazo passou de 30 para 60 dias.",encoding="utf-8")
+    fake=dict(CLAIM,claim="O prazo atual é de 30 dias.",quote=quote)
+    seen=[]
+    def post(*args):
+        seen.append(args[2])
+        row = dict(fake, status="contradita") if len(seen)==2 else fake
+        return 200,None,reply(json.dumps({"claims":[row]}))
+    lab.svc.post=post
+    task=approve(lab,create(lab,agent="conditional").get_json()).get_json()
+    c=task["results"]["reviewer"][0]
+    assert c["verified"] and c["model_status"]=="sustentada"
+    assert (c["support"],c["status"])==("review","inconclusiva")
+    assert len(seen)==2 and "opinions" not in seen[1]["messages"][-1]["content"]
+    assert task["agreement"]["divergences"]==[fake["claim"]]
+    assert task["status"]=="awaiting_decision"
+    assert lab.post("/api/tasks/1/decision",auth=AUTH,json={"decision":"reportar"}).status_code==409
+    accepted=lab.post("/api/tasks/1/decision",auth=AUTH,json={"decision":"reportar","confirm_evidence":True})
+    assert accepted.get_json()["evidence_confirmed"] and accepted.get_json()["events"][-1]["kind"]=="done"
+
+
+def test_only_verbatim_can_skip_auditor(lab):
+    exact=dict(CLAIM,claim=CLAIM["quote"])
+    lab.svc.post=lambda *a:(200,None,reply(json.dumps({"claims":[exact]})))
+    t=approve(lab,create(lab,agent="conditional").get_json()).get_json()
+    assert len(t["metrics"])==1 and t["results"]["reviewer"][0]["support"]=="literal"
+    assert "skipped" in [e["kind"] for e in t["events"]]
+    (lab.directory/"z.txt").write_text("Outro documento sem referência.")
+    t=approve(lab,create(lab,"two",agent="conditional").get_json()).get_json()
+    assert len(t["metrics"])==2
+
+
+def test_missing_evidence_cannot_be_confirmed(lab):
+    (lab.directory/"privado.txt").write_text("Texto diferente.")
+    approve(lab,create(lab,agent="reviewer").get_json())
+    result=lab.post("/api/tasks/1/decision",auth=AUTH,json={"decision":"reportar","confirm_evidence":True})
+    assert result.status_code==409 and result.get_json()["code"]=="evidence"
+
+
+def test_pending_beyond_first_hundred_and_migration(lab):
+    t=create(lab).get_json()
+    with lab.svc.store.session() as db:
+        for i in range(2,102):
+            old=dict(t,id=i,status="cancelled",stage="cancelled")
+            db.execute("INSERT INTO reviews(id,body,status) VALUES(?,?,?)",(i,json.dumps(old),"cancelled"))
+    lab.svc.store=Reviews(lab.svc.root).store
+    summary=get(lab,"/api/reviews/overview")
+    assert summary["total"]==101 and summary["pending"]==1
+    assert len(summary["tasks"])==100
+    assert len(get(lab,"/api/reviews/overview?compact=1")["tasks"])==6
+    assert len(summary["recent"])==6 and sum(d["count"] for d in summary["days"])==101
+    route="/api/reviews/history?"
+    for q in ("status=pending","page=6&size=20","q=%231","status=awaiting_approval&project=a&target=guided_review"):
+        result=get(lab,route+q)
+        assert [row["id"] for row in result["tasks"]]==[1]
+        assert "documents" not in json.dumps(result) and "Entrega" not in json.dumps(result)
+    assert get(lab,route+"q=GUIADA")["total"]==101
+    for q in ("size=-1","page=0","status=x","target=unknown","page=abc","size=101"):
+        assert lab.get(route+q,auth=AUTH).status_code==400
+    assert len(get(lab,"/api/tasks/101")["events"])==1
+
+
+def test_live_stream_is_authenticated_and_does_not_replay_contents(lab):
+    path="/api/reviews/events"
+    assert lab.get(path).status_code==401
+    assert lab.get(path+"?after=x",auth=AUTH).status_code==400
+    client=lab.application.test_client()
+    stream=client.get(path,auth=AUTH,buffered=False)
+    assert stream.mimetype=="text/event-stream" and stream.headers["X-Accel-Buffering"]=="no"
+    iterator=iter(stream.response)
+    assert b"retry:" in next(iterator)
+    t=create(lab).get_json()
+    event=next(iterator)
+    assert event==b"id: 1\nevent: change\ndata: 1\n\n"
+    stream.close()
+    final=approve(lab,t).get_json()
+    latest=get(lab,"/api/reviews/overview")["cursor"]
+    assert [e["kind"] for e in final["events"]]==["awaiting_approval","queued"]+[
+        "running","attempt","completed"]*3+["awaiting_decision"]
+    assert latest==final["events"][-1]["id"]
+    stream=client.get(path+"?after="+str(latest),headers={"Last-Event-ID":"1"},auth=AUTH,buffered=False)
+    iterator=iter(stream.response)
+    next(iterator)
+    assert next(iterator).decode()==f"id: {latest}\nevent: change\ndata: {latest}\n\n"
+    stream.close()
+
+
+@pytest.mark.parametrize("args",[{"calls":0},{"calls":True},{"calls":7},{"month":-1},{"review":"0.1"},
+                                {"review":float("nan")},{"review":0.00001},{"snapshot":"old"},{"project":"unknown"}])
+def test_invalid_limits(lab,args):
+    assert policy(lab,**args).status_code in (400,409)
+    assert not lab.calls
+
+
+def test_calls_limit_counts_429_and_is_pinned(lab):
+    assert policy(lab,calls=1).status_code==200
+    assert create(lab,"too-many").status_code==409
+    t=create(lab,agent="reviewer").get_json()
+    assert policy(lab,calls=6).status_code==200
+    seen=[]
+    def limited(*args):
+        seen.append(1)
+        return 429,"0",{}
+    lab.svc.post=limited
+    r=approve(lab,t).get_json()
+    assert r["code"]=="budget" and len(seen)==1
+    assert r["metrics"][0]["attempts"]==1
+
+
+def test_limits_fail_closed_and_monthly_accounting(lab,monkeypatch):
+    assert policy(lab,review=0.01,month=0.01).status_code==200
+    t=approve(lab,create(lab,agent="reviewer").get_json()).get_json()
+    assert t["code"]=="budget_unknown" and not lab.calls
+    monkeypatch.setenv("REVIEW_PRICES_JSON",json.dumps({"custom/"+k:{"input":1,"output":2}
+                                                      for k in ("servido","modelo-inicial")}))
+    for n in range(2):
+        t=approve(lab,create(lab,"ok"+str(n),agent="reviewer").get_json()).get_json()
+        assert t["status"]=="awaiting_decision"
+    usage=get(lab,"/api/reviews/usage?project=a")
+    assert usage["attempts"]==2 and usage["usd"]==pytest.approx(0.000248)
+    assert usage["models"][0]["located"]==2 and usage["models"][0]["input"]==200
+    assert get(lab,"/api/reviews/usage?month=2020-01")["attempts"]==0
+    assert get(lab,"/api/reviews/usage?project=other")["attempts"]==0
+    assert lab.get("/api/reviews/usage?month=invalid",auth=AUTH).status_code==400
+    pending=create(lab,"pending",agent="reviewer").get_json()
+    assert policy(lab,month=0.0002).status_code==200
+    r=approve(lab,pending).get_json()
+    assert r["code"]=="budget" and len(lab.calls)==2
+    assert policy(lab,review=0.0001).status_code==200
+    r=approve(lab,create(lab,"tiny",agent="reviewer").get_json()).get_json()
+    assert r["code"]=="budget" and len(lab.calls)==2
+
+
+def test_missing_usage_blocks_next_stage_and_demo_is_free(lab,monkeypatch):
+    monkeypatch.setenv("REVIEW_PRICES_JSON",'{"custom/modelo-inicial":{"input":1,"output":2}}')
+    assert policy(lab,review=1).status_code==200
+    r=approve(lab,create(lab).get_json()).get_json()
+    assert r["code"]=="budget_unknown" and len(lab.calls)==1
+    approve(lab,create(lab,"demo",demo=True).get_json(),confirm_demo=True)
+    data=get(lab,"/api/reviews/usage")
+    assert (data["unknown"],data["attempts"])==(1,1)
+    assert not any(x in json.dumps(data) for x in ("Entrega","fake-secret","privado"))
+    assert get(lab,"/api/reviews/overview")["month"]["unknown"]==1
+
+
+def test_diagnostic_never_reads_private_documents_or_sends_before_consent(lab):
+    (lab.directory/"privado.txt").unlink()
+    assert create(lab,agent="diagnostic").status_code==400
+    assert create(lab,agent="diagnostic",confirm_test=True,test_role="other").status_code==400
+    task=create(lab,agent="diagnostic",test_role="reviewer",confirm_test=True,
+                text="valor que deve ser ignorado").get_json()
+    assert not lab.calls and task["status"]=="awaiting_approval"
+    assert list(task["documents"])==["D01","D02"]
+    assert list(task["models"])==["reviewer"]
+    assert "ignorado" not in task["text"]
+    out=approve(lab,task).get_json()
+    assert out["status"]=="checked" and len(lab.calls)==1
+    assert "ignorado" not in json.dumps(lab.calls)
+    assert get(lab,"/api/reviews/usage")["attempts"]==1
+    assert get(lab,"/api/reviews/comparison")==[]
+    assert get(lab,"/api/reviews/history?status=reports")["total"]==0
+    assert lab.post("/api/tasks/1/decision",auth=AUTH,json={"decision":"arquivar"}).status_code==409
+
+
+def test_diagnostic_in_demo_is_blocked(lab):
+    app=create_app(lab.svc.root,*AUTH,service=lab.svc,demo_only=True)
+    c=app.test_client()
+    for demo in [True,False]:
+        r=create(c,"check",agent="diagnostic",demo=demo,test_role="reviewer",confirm_test=True)
+        assert r.status_code in (400,403)
+    assert policy(c).status_code==403
+    assert b'id="testConnection"' not in c.get("/",auth=AUTH).data and not lab.calls
+
+
+def test_comparison_requires_matching_source_prompt_and_objective(lab):
+    url="/api/reviews/comparison?matched=1"
+    approve(lab,create(lab,"A",agent="reviewer").get_json())
+    approve(lab,create(lab,"B",agent="conditional",text="outro objetivo").get_json())
+    assert get(lab,url)==[]
+    approve(lab,create(lab,"C",agent="conditional").get_json())
+    matched=get(lab,url)
+    assert len(matched)==2 and all(r["cohort"]==1 and r["count"]==1 for r in matched)
+    (lab.directory/"privado.txt").write_text("Entrega em dezembro. Edição 2.")
+    approve(lab,create(lab,"D",agent="conditional").get_json())
+    assert get(lab,url)==matched
+    assert "Entrega" not in json.dumps(matched)
+
+
+def test_event_stream_isolation_and_interruption_cleanup(lab):
+    t=create(lab).get_json()
+    with lab.svc.store.session() as db:
+        item=lab.svc.store.get(db,t["id"])
+        item.update(status="running",stage="reviewer")
+        lab.svc.store.save(db,item)
+    restarted=Reviews(lab.svc.root)
+    task=restarted.get(1)
+    assert "documents" not in task and task["code"]=="interrupted"
+    assert task["events"][-1]["kind"]=="error"
+    assert not lab.calls

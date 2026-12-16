@@ -18,7 +18,7 @@ Responda só JSON no formato {"claims":[{"claim":"afirmação","status":"sustent
 "doc":"D01","start":1,"end":1,"quote":"citação literal"}]}. Numere as linhas a partir de 1.
 Status possíveis são sustentada, contradita e inconclusiva. Se faltar uma fonte use doc e
 quote vazios e status inconclusiva. Não deduza fatos a partir de trechos omitidos."""
-PROMPT_VERSION = "documental-1"
+PROMPT_VERSION = "documental-2"
 MAX_OUTPUT = 2000
 DEADLINE = 120
 MAX_ATTEMPTS = 2
@@ -32,7 +32,8 @@ def estimate(model, usage):
         rates = [float(prices[k]) for k in ("input", "output")]
         if not all(math.isfinite(r) and r >= 0 for r in rates):
             return None
-        return round((rates[0]*usage["input"] + rates[1]*usage["output"]) / 1_000_000, 8)
+        price = (rates[0]*usage["input"] + rates[1]*usage["output"]) / 1_000_000
+        return round(price, 8) if math.isfinite(price) else None
     except (ValueError, KeyError, TypeError, OverflowError):
         return None
 
@@ -94,7 +95,7 @@ def unpack(data, native, meta):
         raise Problem("Formato de resposta inesperado.", "invalid", 502) from None
 
 
-def consult(role, spec, content, meta, deadline, verify, post=transport):
+def consult(role, spec, content, meta, deadline, verify, post=transport, before_attempt=None):
     provider = spec["provider"]
     native = provider == "anthropic"
     task = ("Compare os dois pareceres e preserve todas as divergências sem apoio literal."
@@ -118,6 +119,8 @@ def consult(role, spec, content, meta, deadline, verify, post=transport):
         remaining = deadline - time.monotonic()
         if remaining <= 0:
             raise Problem("Prazo da tarefa encerrado.", "timeout", 409)
+        if before_attempt:
+            before_attempt(params, attempt + 1)
         meta["attempts"] += 1
         status, wait, data = post(url, headers, params, min(45, remaining))
         if time.monotonic() >= deadline:

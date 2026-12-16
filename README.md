@@ -2,7 +2,7 @@
 
 # LabVulns
 
-O novo painel abre na revisão documental. Veja o [guia de revisão](REVISAO.md) para a demonstração local, a migração dos perfis e os testes.
+O painel 2.0 abre na visão geral das revisões documentais. O [guia de revisão](REVISAO.md) explica a demonstração local, a migração do banco, a central de IA, os limites de consumo e os testes.
 
 ![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
 ![Flask](https://img.shields.io/badge/Flask-dashboard-000000?logo=flask&logoColor=white)
