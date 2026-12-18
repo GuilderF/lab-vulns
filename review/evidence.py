@@ -7,8 +7,27 @@ from pathlib import Path
 
 from .domain import Problem, clean, digest
 
-DEMO = {"D01": "O relatório foi revisado em dezembro.\nO documento contém duas seções.",
-        "D02": "A equipe registrou a revisão em dezembro."}
+DEMO = {"D01": "O relatório foi revisado em dezembro.\nO documento contém duas seções.\nO parecer final foi aprovado.",
+        "D02": "A equipe registrou a revisão em dezembro.\nO parecer final aguarda aprovação."}
+
+
+def example_claims(role):
+    """Exemplo determinístico para exercitar as diferentes relações do mapa."""
+    statements = [
+        dict(claim="A revisão ocorreu em dezembro.", doc="D01", start=1, end=1,
+             quote=DEMO["D01"].splitlines()[0], status="sustentada")]
+    if role == "auditor2_shadow":
+        statements.append(dict(claim="O parecer final foi aprovado.", doc="D02", start=2, end=2,
+                               quote=DEMO["D02"].splitlines()[1], status="contradita"))
+    elif role == "reviewer":
+        statements.append(dict(claim="O parecer final foi aprovado.", doc="D01", start=3, end=3,
+                               quote=DEMO["D01"].splitlines()[2], status="sustentada"))
+    else:
+        statements.append(dict(claim="Há uma data de publicação definida.", doc="", quote="",
+                               status="inconclusiva"))
+    return json.dumps({"claims": statements})
+
+
 LEGACY = ("SCOPE.md", "recon/vulns/review_exemplo/PIPELINE_REVIEW.md",
           "recon/nuclei/exposures_findings.txt", "recon/nuclei/all_findings.txt",
           "recon/nuclei/cve_takeover_findings.txt", "recon/nuclei/misconfiguration_findings.txt",

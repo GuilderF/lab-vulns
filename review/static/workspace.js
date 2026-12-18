@@ -10,7 +10,7 @@ const supportText = c => !c.verified ? "Citação ausente" :
 const plural = (n,word) => n+" "+word+(n===1?"":"s");
 const agreementText = a => "Revisor e auditor · "+a.corroborated+" em comum com apoio segundo ambos, "+
   plural(a.divergences.length,"divergência")+" e "+a.unmatched+" sem par textual. A comparação considera enunciados iguais.";
-const events = {checked:"Teste concluído",awaiting_approval:"Prévia criada",queued:"Envio autorizado e revisão na fila",
+const events = {expired:"Conteúdo removido pela política de retenção",checked:"Teste concluído",awaiting_approval:"Prévia criada",queued:"Envio autorizado e revisão na fila",
   running:"Início da etapa",completed:"Etapa concluída",failed:"Etapa interrompida",
   skipped:"Auditoria dispensada por transcrição literal",attempt:"Tentativa",legacy:"Registro anterior",
   awaiting_decision:"Aguardando decisão humana",done:"Decisão registrada",simulated:"Demonstração concluída",
@@ -55,7 +55,7 @@ $("collapse").onclick=()=>collapse(!document.body.classList.contains("folded"));
 try {collapse(localStorage.getItem("vl-folded")==="1");}catch{}
 menu(false);
 document.addEventListener("keydown", e=>{
-  if($("models").open) return;
+  if($("models").open || $("evidenceMap").open) return;
   if(e.key==="Escape"&&document.body.classList.contains("drawer")) $("scrim").click();
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k"){
     e.preventDefault(); view("archive"); $("historyQuery").focus();
@@ -66,6 +66,7 @@ function activateWorkspace(name) {
   document.title=document.querySelector('[data-view="'+name+'"]').title+" · VulnLab";
   if(name==="archive"||name==="reports") loadPage(name);
   if(name==="intelligence"){loadUsage();loadLimits();}
+  if(name==="settings")loadPrivacy();
   if(name!=="reviews" && location.search) history.replaceState(null,"",location.pathname);
   if(name==="reviews" && app.selected) history.replaceState(null,"","?revisao="+app.selected);
 }
@@ -156,6 +157,7 @@ function updateDashboard(data) {
     }catch{}
   }
   if(app.view==="archive"||app.view==="reports") loadPage(app.view);
+  if(app.view==="settings" && previous?.source?.snapshot!==data.source?.snapshot) loadPrivacy();
   if(app.view==="intelligence"){
     loadUsage();
     if(!$("limits").dataset.dirty || previous?.source?.snapshot!==data.source?.snapshot) loadLimits();

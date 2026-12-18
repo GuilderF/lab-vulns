@@ -8,10 +8,10 @@ import time
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 
-from . import tracking
+from . import privacy, reporting, tracking
 from .domain import (DECISIONS, MODES, PROVIDERS, ROLES, Problem, clean, compare_opinions,
-                     destination, digest, field, needs_audit, validate_claims, validate_models)
-from .evidence import current, inventory
+                     destination, digest, field, local_only, needs_audit, validate_claims, validate_models)
+from .evidence import current, example_claims, inventory
 from .providers import DEADLINE, MAX_ATTEMPTS, MAX_OUTPUT, PROMPT_VERSION, consult, transport
 from .store import Store
 
@@ -47,7 +47,18 @@ class Reviews:
         with self.store.session() as db:
             rows = self.store.profiles(db)
         return {"active": next(r["id"] for r in rows if r["active"]), "presets": rows,
-                "providers": list(PROVIDERS), "roles": ROLES}
+                "providers": list(PROVIDERS), "roles": ROLES, "local_only": local_only()}
+
+    def privacy(self, data=None):
+        with self.store.session() as db:
+            if data is not None:
+                return privacy.configure(db, current(self.root), data, self.store)
+            try:
+                source = current(self.root)
+            except Problem:
+                source = None
+            return dict(encrypted=bool(self.store.vault.cipher), local_only=local_only(), source=source,
+                        policy=privacy.settings(db, source["code"]) if source else None)
 
     def save_profile(self, data):
         name = field(data.get("name"), 60, "Nome")
@@ -101,7 +112,7 @@ class Reviews:
         with self.store.session() as db:
             rows = db.execute("SELECT body FROM reviews WHERE status IN ('awaiting_decision','done','error') ORDER BY id")
             for row, in rows:
-                task = json.loads(row)
+                task = self.store.vault.decode(row)
                 if task["demo"] or task["target"] == "diagnostic" or "approved_at" not in task:
                     continue
                 cohort = None
@@ -142,8 +153,14 @@ class Reviews:
     def get(self, key):
         with self.store.session() as db:
             task = self.store.get(db, key)
-            task["events"] = tracking.timeline(db, key)
-            return task
+            return self.present(db, task)
+
+    @staticmethod
+    def present(db, task):
+        task["events"] = tracking.timeline(db, task["id"])
+        if task["status"] in reporting.READY:
+            task["evidence_map"] = reporting.evidence_map(task)
+        return task
 
     def create(self, data, idem):
         mode = data.get("agent", "guided_review")
@@ -168,9 +185,8 @@ class Reviews:
             if previous:
                 if previous[0] != fingerprint:
                     raise Problem("A chave de envio já identifica outro pedido.", "conflict", 409)
-                saved = json.loads(previous[1])
-                saved["events"] = tracking.timeline(db, saved["id"])
-                return saved, False
+                saved = self.store.vault.decode(previous[1])
+                return self.present(db, saved), False
             profile = next(r for r in self.store.profiles(db) if r["active"])
             if data.get("version") != profile["id"]:
                 raise Problem("O perfil mudou. Atualize a tela.", "changed", 409)
@@ -269,10 +285,7 @@ class Reviews:
                              attempts=0, served="", input=None, output=None, usd=None)
                 try:
                     if task["demo"]:
-                        claims = validate_claims(json.dumps({"claims": [
-                            dict(claim="A revisão ocorreu em dezembro.", doc="D01", start=1, end=1,
-                                 quote="O relatório foi revisado em dezembro.", status="sustentada")]}),
-                            task["documents"])
+                        claims = validate_claims(example_claims(role), task["documents"])
                     else:
                         content = {"objective": task["text"], "documents": task["documents"]}
                         if role == "consolidator":

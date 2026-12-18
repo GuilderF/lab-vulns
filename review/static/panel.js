@@ -4,7 +4,7 @@ const demoOnly = document.body.dataset.demo === "yes";
 const stateNames = {
   awaiting_approval:"Aguarda sua confirmação", queued:"Na fila", running:"Em revisão",
   awaiting_decision:"Aguarda sua decisão", done:"Decisão registrada", simulated:"Demonstração",
-  error:"Interrompida", cancelled:"Cancelada", checked:"Conexão testada"
+  error:"Interrompida", cancelled:"Cancelada", checked:"Conexão testada", expired:"Conteúdo removido"
 };
 const modeNames = Object.fromEntries(Array.from($("mode").options, o => [o.value, o.text]));
 modeNames.review_pipeline = "Revisão completa";
@@ -194,7 +194,11 @@ function populateRoles() {
     row.append(make("strong",name));
     const choices = make("select");
     choices.id = "provider-" + role;
-    for (const p of app.profiles.providers) choices.add(new Option(p,p));
+    for (const p of app.profiles.providers) {
+      const option=new Option(p==="local"?"Local · neste computador":p,p);
+      option.disabled=app.profiles.local_only && p!=="local";
+      choices.add(option);
+    }
     choices.value = selected.models[role].provider;
     const input = make("input");
     input.id = "model-" + role; input.required = true; input.maxLength = 128;
@@ -209,6 +213,8 @@ function populateRoles() {
 }
 async function profiles(selectedId) {
   app.profiles = await api("/api/presets");
+  $("localStatus").textContent=app.profiles.local_only ? "Somente local · o painel bloqueia destinos externos." :
+    "Perfis locais e externos disponíveis. Confira o destino de cada papel antes de autorizar.";
   $("profilesList").replaceChildren();
   for (const p of app.profiles.presets)
     $("profilesList").add(new Option(p.name + (p.active ? " · ativo" : ""),p.id));
@@ -250,23 +256,8 @@ $("apply").onclick = () => action(async () => {
   message("Perfil aplicado às próximas revisões. Versão " + active().id + ".");
 });
 
-function exportReport(t) {
-  const lines = ["VulnLab · "+title(t), label(t),date(t.created), t.source.name, t.text, "Perfil " + t.profile + " v" + t.version];
-  for (const doc of t.manifest) lines.push(doc.id+" · "+doc.state+" · SHA-256 "+doc.hash);
-  for (const [role,claims] of Object.entries(t.results)) {
-    lines.push("", app.profiles.roles[role]);
-    for (const c of claims) lines.push("IA · "+(c.model_status || c.status)+" · "+c.claim, supportText(c),
-      c.verified ? c.doc+" ("+c.start+"–"+c.end+") "+c.quote : c.gap);
-  }
-  if (t.agreement) lines.push("",agreementText(t.agreement), ...t.agreement.divergences);
-  if (t.decision) lines.push("",decisions[t.decision], t.note);
-  lines.push(t.evidence_confirmed ? "Apoio confirmado pela pessoa responsável." : "Sem confirmação humana do apoio das citações.");
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(new Blob([lines.join("\n")],{type:"text/plain;charset=utf-8"}));
-  link.download = "revisao-" + t.id + (t.demo ? "-demonstracao":"") + ".txt";
-  link.click(); setTimeout(() => URL.revokeObjectURL(link.href), 2000);
-}
 function show(t, focus = false) {
+  if ($("evidenceMap").open) $("evidenceMap").close();
   app.detail = t;
   const el = $("detail");
   el.hidden = false; $("composer").hidden = true; el.replaceChildren();
@@ -284,6 +275,12 @@ function show(t, focus = false) {
       dest.append(make("p",app.profiles.roles[key]+" · "+(t.demo ? "simulação local" : s.model+" · "+s.url),"intro"));
     }
     el.append(dest);
+    if(!t.demo) {
+      const local=Object.values(t.models).filter(m=>m.provider==="local").length;
+      if(local) el.append(make("p",local===Object.keys(t.models).length?
+        "Todos os destinos estão neste computador. Verifique a política de privacidade do seu serviço local.":
+        "Perfil misto. O material também será enviado aos provedores externos listados acima.","box "+(local===Object.keys(t.models).length?"soft":"warn")));
+    }
     const b = t.budget;
     if (!t.demo) el.append(make("p","Até "+b.stages+" etapas, "+b.attempts+" tentativas por etapa e "+
       b.output+" tokens de saída por chamada. Prazo de "+b.seconds+" s. A síntese recebe também os pareceres anteriores. Pode haver cobrança.","hint"));
@@ -295,6 +292,13 @@ function show(t, focus = false) {
       (cap.month_usd == null ? "sem teto mensal" : usd(cap.month_usd)+" por mês")+
       ". Prevalece o limite mais restritivo. Valores estimados.","hint"));
   }
+  if (t.status==="expired") {
+    el.append(make("p","A política de retenção removeu o conteúdo desta revisão. Os eventos e o consumo foram preservados.","box warn"));
+    timeline(el,t);el.append(btn("Nova revisão",resetComposer,"link"));info();
+    if(focus)focusTitle("detail");
+    return;
+  }
+  if (t.evidence_map) addReportControls(el,t);
   const manifest = section(el,"Cobertura dos documentos · "+t.manifest.length);
   manifest.open = t.status === "awaiting_approval";
   for (const d of t.manifest) {
@@ -388,8 +392,6 @@ function show(t, focus = false) {
   }
   if(t.decision) el.append(make("p",decisions[t.decision]+(t.evidence_confirmed?" · Apoio confirmado pelo responsável":"")+(t.note?" · "+t.note:""),"box soft"));
   const actions=make("div",undefined,"actions");
-  if (["done","simulated","awaiting_decision"].includes(t.status))
-    actions.append(btn("Baixar parecer",()=>exportReport(t)));
   actions.append(btn("Nova revisão",resetComposer,"link"));
   el.append(actions);
   info();

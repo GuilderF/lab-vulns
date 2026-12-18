@@ -15,10 +15,10 @@ MODES = {"guided_review": tuple(ROLES), "review_pipeline": tuple(ROLES),
 DEFAULTS = {"reviewer": ("anthropic", "claude-opus-5"),
             "auditor2_shadow": ("refuseless", "minimax-m3.1-flash"),
             "consolidator": ("anthropic", "claude-sonnet-4-6")}
-PROVIDERS = ("anthropic", "custom", "muse", "refuseless")
+PROVIDERS = ("anthropic", "custom", "muse", "refuseless", "local")
 DECISIONS = {"arquivar": "Arquivar", "reportar": "Preparar relatório manual",
              "evidencia_insuficiente": "Evidência insuficiente"}
-TERMINAL = {"error", "simulated", "done", "cancelled", "checked"}
+TERMINAL = {"error", "simulated", "done", "cancelled", "checked", "expired"}
 
 
 class Problem(Exception):
@@ -49,6 +49,8 @@ def validate_models(raw):
         model = field(spec["model"], 128, "Modelo")
         if spec["provider"] not in PROVIDERS or not re.fullmatch(r"[\w./:-]+", model):
             raise Problem("Provedor ou modelo desconhecido.")
+        if spec["provider"] == "local" and not re.fullmatch(r"[\w][\w./:-]*", model):
+            raise Problem("Informe o nome do modelo instalado no servidor local.")
         result[role] = dict(model=model, provider=spec["provider"])
     return result
 
@@ -62,9 +64,28 @@ def initial_models():
     return validate_models(data)
 
 
+def local_only():
+    value = os.getenv("REVIEW_LOCAL_ONLY", "0").strip().lower()
+    if value not in {"0", "false", "no", "1", "true", "yes"}:
+        raise Problem("Valor de REVIEW_LOCAL_ONLY inválido. Use 0 ou 1.", "configuration", 409)
+    return value in {"1", "true", "yes"}
+
+
+def local_url():
+    port = os.getenv("REVIEW_LOCAL_PORT", "11434").strip()
+    if not re.fullmatch(r"[0-9]{1,5}", port) or not 1024 <= int(port) <= 65535:
+        raise Problem("Defina REVIEW_LOCAL_PORT entre 1024 e 65535.", "configuration", 409)
+    return f"http://127.0.0.1:{int(port)}/v1/chat/completions"
+
+
 def destination(provider):
     if provider not in PROVIDERS:
         raise Problem("Provedor inválido.")
+    if provider == "local":
+        return local_url(), None
+    if local_only():
+        raise Problem("O painel aceita somente modelos locais. Selecione um perfil local.",
+                      "local_only", 409)
     base = ("https://api.anthropic.com/v1" if provider == "anthropic"
             else os.getenv(provider.upper() + "_BASE_URL", "").strip().rstrip("/"))
     try:

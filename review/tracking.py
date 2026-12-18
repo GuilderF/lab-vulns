@@ -10,7 +10,7 @@ from .domain import MODES, Problem
 from .providers import MAX_OUTPUT, estimate
 
 STATES = ("awaiting_decision", "awaiting_approval", "queued", "running",
-          "done", "simulated", "error", "cancelled", "checked")
+          "done", "simulated", "error", "cancelled", "checked", "expired")
 GROUPS = {"pending": STATES[:2], "active": STATES[2:4],
           "reports": ("done", "simulated", "awaiting_decision")}
 TYPES = {"guided_review": "Revisão guiada", "review_pipeline": "Revisão completa",
@@ -74,15 +74,16 @@ def record_usage(db, task, entry, state):
                (task["id"], entry["role"], task["source"]["code"],
                 entry.get("month") or month(task["approved_at"]),
                 entry["provider"], entry.get("served") or entry["requested"],
-                entry["attempts"], entry.get("input"), entry.get("output"), entry.get("usd"),
+                entry["attempts"], entry.get("input"), entry.get("output"),
+                0.0 if entry["provider"] == "local" else entry.get("usd"),
                 entry.get("ms"), state, len(rows), sum(c["verified"] for c in rows)))
 
 
-def migrate(db):
+def migrate(db, decode):
     # Importação idempotente das revisões 1.x. Não inventa eventos intermediários.
     for raw, in db.execute("""SELECT body FROM reviews r LEFT JOIN review_index i ON r.id=i.id
                             WHERE i.id IS NULL AND r.body IS NOT NULL""").fetchall():
-        task = json.loads(raw)
+        task = decode(raw)
         index_task(db, task)
         event(db, task["id"], "legacy", task.get("stage", ""), task["status"], task.get("updated", 0))
         for m in task.get("metrics", []):
@@ -209,7 +210,7 @@ def reserve(db, task, entry, params, attempt):
             ("review_usd", "review_id=?", [task["id"]]),
             ("month_usd", "project=? AND month=?", [project, entry["month"]])):
         caps = [policy[key] for policy in (pinned, current) if policy[key] is not None]
-        if not caps:
+        if not caps or entry["provider"] == "local":
             continue
         # Uma repetição só é admitida depois de um 429 sem resultado.
         spent, missing = db.execute("SELECT SUM(usd),SUM(usd IS NULL) FROM review_usage WHERE "

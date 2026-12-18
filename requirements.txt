@@ -4,3 +4,5 @@ simple-websocket>=1.1
 python-dotenv>=1.0
 anthropic>=1.0
 openai>=1.50
+cryptography>=44,<50
+reportlab>=4.2,<5

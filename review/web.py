@@ -9,7 +9,7 @@ from pathlib import Path
 from flask import Blueprint, Flask, Response, g, jsonify, render_template, request
 
 from .domain import Problem
-from . import tracking
+from . import reporting, tracking
 from .service import Reviews
 
 
@@ -69,6 +69,14 @@ def install(app, authorized, root, *, service=None, demo_only=False, integrated=
         with service.store.session() as db:
             return jsonify(tracking.listing(db, request.args))
 
+    @bp.route("/api/reviews/privacy", methods=["GET", "POST"])
+    def privacy():
+        if request.method == "POST":
+            if demo_only:
+                raise Problem("A demonstração usa dados temporários.", "demo_only", 403)
+            return jsonify(service.privacy(request.get_json()))
+        return jsonify(service.privacy())
+
     @bp.get("/api/reviews/usage")
     def usage():
         with service.store.session() as db:
@@ -117,6 +125,15 @@ def install(app, authorized, root, *, service=None, demo_only=False, integrated=
     @bp.get("/api/tasks/<int:key>")
     def detail(key):
         return jsonify(service.get(key))
+
+    @bp.get("/api/tasks/<int:key>/export/<kind>")
+    def export_review(key, kind):
+        task = service.get(key)
+        content = reporting.export(task, kind)
+        suffix = "-demonstracao" if task["demo"] else ""
+        filename = f"revisao-{key}{suffix}.{kind}"
+        return Response(content, mimetype=reporting.FORMATS[kind],
+                        headers={"Content-Disposition": f'attachment; filename="{filename}"'})
 
     @bp.post("/api/tasks/<int:key>/approve")
     def approve(key):

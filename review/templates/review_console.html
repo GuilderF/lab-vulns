@@ -3,7 +3,9 @@
 <title>Visão geral · VulnLab</title>
 <link rel="stylesheet" href="/review-assets/panel.css">
 <link rel="stylesheet" href="/review-assets/workspace.css">
+<link rel="stylesheet" href="/review-assets/evidence.css">
 <script defer src="/review-assets/panel.js"></script>
+<script defer src="/review-assets/evidence.js"></script>
 <script defer src="/review-assets/workspace.js"></script></head>
 <body class="console" data-demo="{{ 'yes' if demo_only else 'no' }}">
 <a class="skip" href="#content">Ir para o conteúdo</a>
@@ -134,13 +136,41 @@
 <h2>Engajamento e documentos</h2>
 <p id="sourceInfo" class="intro"></p>
 <h2>Perfis de IA</h2>
+<p id="localStatus" class="box soft" role="status"></p>
+<p class="hint">Para usar uma IA neste computador, escolha Local em cada papel e informe o nome do modelo instalado. O servidor deve aceitar Chat Completions em 127.0.0.1. Verifique se o serviço local processa os dados sem encaminhá-los.</p>
 <p class="intro">Salvar cria uma nova versão. Aplicar altera somente as próximas revisões. Modelos e chaves reais não são usados na demonstração.</p>
 <form id="profiles">
 <div class="filters"><label>Perfil salvo<select id="profilesList"></select></label><button type="button" class="primary" id="apply">Aplicar perfil</button></div>
 <div id="roles"></div>
 <div class="filters"><label>Nome do novo perfil<input type="text" id="name" maxlength="60" required></label><button id="save">Salvar novo perfil</button></div></form>
 <p class="hint">Os destinos e as credenciais são configurados no servidor. Não cole chaves nos campos de modelo.</p>
+<section id="dataProtection">
+<h2>Privacidade e retenção</h2>
+<p id="encryption" class="box" role="status">Conferindo a proteção dos dados…</p>
+<p class="intro" id="retentionProject"></p>
+<form id="retention" hidden>
+<p class="hint">Deixe em branco para manter os dados. O prazo começa na última atualização. Revisões na fila, em andamento ou aguardando decisão ficam preservadas.</p>
+<div class="filters">
+<label>Revisões encerradas · dias<input id="closedDays" type="number" min="1" max="3650" step="1" placeholder="Sem prazo"></label>
+<label>Prévias sem autorização · dias<input id="previewDays" type="number" min="1" max="3650" step="1" placeholder="Sem prazo"></label>
+<button id="reviewPolicy" type="submit">Conferir impacto</button></div>
+<div id="confirmPolicy" hidden>
+<p class="box warn" role="status" id="policyImpact"></p>
+<div class="check"><input type="checkbox" id="ackPolicy"><label for="ackPolicy">Entendo que o descarte dos textos é permanente e autorizo a aplicação desta política.</label></div>
+<div class="actions"><button type="button" class="primary" id="savePolicy" disabled>Aplicar política</button></div></div>
+</form></section>
 </section>
 </main>
+<dialog id="evidenceMap" aria-labelledby="mapTitle">
+<div class="map-head"><div><h2 id="mapTitle">Mapa de evidências</h2><p class="hint" id="mapInfo"></p></div>
+<button type="button" id="closeMap">Fechar</button></div>
+<div class="map-filters" id="mapFilters" aria-label="Filtrar afirmações"></div>
+<div class="map-grid">
+<section><h3>1. Documentos</h3><select id="docChoice" aria-label="Selecionar documento"></select><div id="mapDocuments" class="map-options"></div></section>
+<section><h3>2. Afirmações</h3><select id="claimChoice" aria-label="Selecionar afirmação"></select><div id="mapStatements" class="map-options"></div></section>
+<section><h3>3. Pareceres</h3><div id="mapOpinions" aria-live="polite"></div></section>
+</div>
+<p class="hint">A comparação considera o mesmo enunciado no revisor e no auditor. A concordância entre modelos não confirma a interpretação do documento.</p>
+</dialog>
 <dialog id="models" aria-labelledby="modalTitle"><h2 id="modalTitle">Modelos do perfil ativo</h2><div id="modelList"></div><form method="dialog"><button class="primary">Fechar</button></form></dialog>
 </body></html>
